@@ -112,7 +112,6 @@
 
   /* 表格：手机上横向滚动 */
   .table-wrap, table { width: 100%; }
-  #content img { max-width: 100%; height: auto; display: block; margin: 14px auto; border-radius: 8px; border: 1px solid var(--line); }
   table {
     display: block;
     overflow-x: auto;
@@ -157,27 +156,27 @@
 <script src="assets/marked.min.js"></script>
 <script>
   (function () {
+    var BASE = "知识点集合/";
     var params = new URLSearchParams(location.search);
-    var raw = params.get("f") || "";
+    var name = params.get("f") || "";
 
     var contentEl = document.getElementById("content");
     var nameEl = document.getElementById("fileName");
     var dlEl = document.getElementById("downloadBtn");
 
-    // 安全校验：允许子目录，禁止绝对路径和 .. 跳转
-    if (!raw || raw.indexOf("..") !== -1 || raw.indexOf("\\") !== -1 || raw.charAt(0) === "/" || !/\.md$/i.test(raw)) {
+    // 安全校验：只允许读取 知识点集合 下的 .md 文件
+    if (!name || name.indexOf("/") !== -1 || name.indexOf("\\") !== -1 || !/\.md$/i.test(name)) {
       contentEl.innerHTML = '<div class="error">参数不正确，请从下载页重新进入。</div>';
       nameEl.textContent = "无法打开";
       dlEl.style.display = "none";
       return;
     }
 
-    var baseName = raw.split("/").pop();
-    var fileUrl = raw.split("/").map(encodeURIComponent).join("/");
-    nameEl.textContent = baseName.replace(/\.md$/i, "");
+    var fileUrl = BASE + encodeURIComponent(name);
+    nameEl.textContent = name.replace(/\.md$/i, "");
     dlEl.href = fileUrl;
-    dlEl.setAttribute("download", baseName);
-    document.title = baseName.replace(/\.md$/i, "") + " · C++ 学习资料";
+    dlEl.setAttribute("download", name);
+    document.title = name.replace(/\.md$/i, "") + " · C++ 知识点";
 
     contentEl.innerHTML = '<p class="tip">正在加载…</p>';
 
@@ -203,16 +202,6 @@
             wrap.appendChild(t);
           }
         });
-        // 图片路径相对 md 所在目录，这里补上目录前缀
-        var mdDir = raw.indexOf("/") !== -1 ? raw.slice(0, raw.lastIndexOf("/") + 1) : "";
-        if (mdDir) {
-          var prefix = mdDir.split("/").filter(Boolean).map(encodeURIComponent).join("/") + "/";
-          contentEl.querySelectorAll("img").forEach(function (img) {
-            var s = img.getAttribute("src") || "";
-            if (s.indexOf("data:") === 0 || s.charAt(0) === "/" || /^[a-z]+:\/\//i.test(s)) return;
-            img.setAttribute("src", prefix + s.split("/").map(encodeURIComponent).join("/"));
-          });
-        }
         window.scrollTo(0, 0);
       })
       .catch(function (err) {
