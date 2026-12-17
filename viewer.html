@@ -156,8 +156,9 @@
 <script src="assets/marked.min.js"></script>
 <script>
   (function () {
-    var BASE = "知识点集合/";
     var params = new URLSearchParams(location.search);
+    var DIRS = { zsd: "知识点集合/", sjj: "上机题/" };
+    var BASE = DIRS[params.get("d")] || DIRS.zsd;
     var name = params.get("f") || "";
 
     var contentEl = document.getElementById("content");
