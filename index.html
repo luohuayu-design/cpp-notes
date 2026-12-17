@@ -111,6 +111,27 @@
     padding: 2px 10px; border-radius: 999px;
   }
 
+  .group-head {
+    cursor: pointer; user-select: none;
+  }
+  .group-head .arrow {
+    flex: none; margin-left: 10px; font-size: 12px; color: var(--ink-2);
+    transition: transform .18s;
+  }
+  .group.collapsed .arrow { transform: rotate(-90deg); }
+  .group.collapsed .grid { display: none; }
+
+  .list-tools {
+    display: flex; align-items: center; gap: 10px;
+    margin: -10px 0 18px; font-size: 13px; color: var(--ink-2);
+  }
+  .list-tools button {
+    margin-left: auto; border: 1px solid var(--line); background: #fff;
+    color: var(--brand-2); font-family: inherit; font-size: 13px; font-weight: 600;
+    border-radius: 8px; padding: 6px 12px; cursor: pointer;
+  }
+  .list-tools button:hover { border-color: #b9c8ff; background: var(--brand-soft); }
+
   .grid {
     display: grid; gap: 14px;
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
@@ -261,7 +282,13 @@
     </div>
     <button class="btn btn-ghost" id="copyAll">复制全部链接</button>
     <button class="btn btn-main" id="downloadAll">下载全部文档</button>
+    <a class="btn btn-ghost" id="localServerBtn" href="http://10.198.98.86:8765/" hidden>打开本机服务器</a>
     <button class="btn btn-ghost" id="uploadOpen" hidden>上传资源</button>
+  </div>
+
+  <div class="list-tools">
+    <span id="groupSummary"></span>
+    <button type="button" id="toggleAll">展开全部</button>
   </div>
 
   <div id="groups"></div>
@@ -394,10 +421,15 @@
   document.getElementById("stat-size").textContent = Math.round(totalKB);
 
   // 渲染
+  let allOpen = false;
+  let currentKeyword = "";
+
   function render(keyword) {
     const kw = (keyword || "").trim().toLowerCase();
+    currentKeyword = keyword || "";
     groupsEl.innerHTML = "";
     let shown = 0;
+    let groupsShown = 0;
 
     DATA.forEach(group => {
       const matched = group.files.filter(f =>
@@ -405,16 +437,22 @@
       );
       if (matched.length === 0) return;
       shown += matched.length;
+      groupsShown++;
 
+      const open = kw || allOpen;
       const sec = document.createElement("section");
-      sec.className = "group";
+      sec.className = "group" + (open ? "" : " collapsed");
 
       const head = document.createElement("div");
       head.className = "group-head";
       head.innerHTML =
         '<h2>' + group.group + '</h2>' +
         '<span>' + group.desc + '</span>' +
-        '<span class="count">' + matched.length + ' 份</span>';
+        '<span class="count">' + matched.length + ' 份</span>' +
+        '<span class="arrow">▾</span>';
+      head.addEventListener("click", function () {
+        sec.classList.toggle("collapsed");
+      });
       sec.appendChild(head);
 
       const grid = document.createElement("div");
@@ -458,12 +496,21 @@
     });
 
     emptyEl.style.display = shown === 0 ? "block" : "none";
+    document.getElementById("groupSummary").textContent =
+      groupsShown + " 个分类 · " + shown + " 个文件";
   }
 
   render("");
 
   searchEl.addEventListener("input", function () {
     render(this.value);
+  });
+
+  const toggleAllBtn = document.getElementById("toggleAll");
+  toggleAllBtn.addEventListener("click", function () {
+    allOpen = !allOpen;
+    toggleAllBtn.textContent = allOpen ? "收起全部" : "展开全部";
+    render(currentKeyword);
   });
 
   // 提示
@@ -572,6 +619,9 @@
       openBtn.hidden = true;
       var tip = document.getElementById("uploadTip");
       if (tip) tip.style.display = "none";
+      // GitHub Pages 上提供跳转到本机服务器的按钮
+      var localBtn = document.getElementById("localServerBtn");
+      if (localBtn && location.protocol !== "file:") localBtn.hidden = false;
       return;
     }
 
