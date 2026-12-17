@@ -238,7 +238,7 @@
     <ol>
       <li>单个下载：点每个卡片右下角的「下载」按钮，即可保存对应的 <code>.md</code> 文件。</li>
       <li>全部下载：点上方「下载全部文档」，浏览器会依次弹出保存框；如果提示"允许下载多个文件"，选择允许即可。</li>
-      <li>在线阅读：点「预览」会在浏览器里直接打开文档内容。</li>
+      <li>在线阅读：点「预览」会打开排版好的阅读页（手机上也能正常阅读表格和代码）。</li>
       <li>部署到班级服务器：把 <code>index.html</code> 和 <code>知识点集合</code> 文件夹一起放到服务器网站目录下，保持两者相对位置不变，访问 <code>http://服务器地址/index.html</code> 即可。</li>
     </ol>
   </footer>
@@ -367,7 +367,7 @@
           '</div>' +
           '<div class="file-actions">' +
             '<a class="btn-dl" href="' + href + '" download="' + f.name + '">下载</a>' +
-            '<a class="btn-open" href="' + href + '" target="_blank" rel="noopener">预览</a>' +
+            '<a class="btn-open" href="viewer.html?f=' + encodeURIComponent(f.name) + '" target="_blank" rel="noopener">预览</a>' +
             '<button type="button" class="btn-copy" data-link="' + link.replace(/"/g, "&quot;") + '">复制链接</button>' +
           '</div>';
 
