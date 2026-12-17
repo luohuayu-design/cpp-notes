@@ -112,6 +112,7 @@
 
   /* 表格：手机上横向滚动 */
   .table-wrap, table { width: 100%; }
+  #content img { max-width: 100%; height: auto; display: block; margin: 14px auto; border-radius: 8px; border: 1px solid var(--line); }
   table {
     display: block;
     overflow-x: auto;
@@ -202,6 +203,16 @@
             wrap.appendChild(t);
           }
         });
+        // 图片路径相对 md 所在目录，这里补上目录前缀
+        var mdDir = raw.indexOf("/") !== -1 ? raw.slice(0, raw.lastIndexOf("/") + 1) : "";
+        if (mdDir) {
+          var prefix = mdDir.split("/").filter(Boolean).map(encodeURIComponent).join("/") + "/";
+          contentEl.querySelectorAll("img").forEach(function (img) {
+            var s = img.getAttribute("src") || "";
+            if (s.indexOf("data:") === 0 || s.charAt(0) === "/" || /^[a-z]+:\/\//i.test(s)) return;
+            img.setAttribute("src", prefix + s.split("/").map(encodeURIComponent).join("/"));
+          });
+        }
         window.scrollTo(0, 0);
       })
       .catch(function (err) {
