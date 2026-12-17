@@ -392,14 +392,14 @@
       desc: "老师发的上机作业原题（Word 文档）",
       dir: "上机题/",
       files: [
-        { name: "第01次上机题.doc", size: "47.5 KB", tag: "01" },
-        { name: "第02次上机题.doc", size: "54.0 KB", tag: "02" },
-        { name: "第03次上机题.docx", size: "18.9 KB", tag: "03" },
-        { name: "第04次上机题.docx", size: "31.8 KB", tag: "04" },
-        { name: "第05次上机题.docx", size: "37.9 KB", tag: "05" },
-        { name: "第06次上机题.doc", size: "60.0 KB", tag: "06" },
-        { name: "第07次上机题.doc", size: "62.0 KB", tag: "07" },
-        { name: "第08次上机题.doc", size: "43.5 KB", tag: "08" }
+        { name: "第01次上机题.doc", size: "47.5 KB", tag: "01", md: "第01次上机题.md" },
+        { name: "第02次上机题.doc", size: "54.0 KB", tag: "02", md: "第02次上机题.md" },
+        { name: "第03次上机题.docx", size: "18.9 KB", tag: "03", md: "第03次上机题.md" },
+        { name: "第04次上机题.docx", size: "31.8 KB", tag: "04", md: "第04次上机题.md" },
+        { name: "第05次上机题.docx", size: "37.9 KB", tag: "05", md: "第05次上机题.md" },
+        { name: "第06次上机题.doc", size: "60.0 KB", tag: "06", md: "第06次上机题.md" },
+        { name: "第07次上机题.doc", size: "62.0 KB", tag: "07", md: "第07次上机题.md" },
+        { name: "第08次上机题.doc", size: "43.5 KB", tag: "08", md: "第08次上机题.md" }
       ]
     }
   ];
@@ -469,9 +469,9 @@
         const kind = isMd ? "Markdown 文档" : (isWord ? "Word 文档" : "文件");
         const icon = isMd ? "MD" : (isWord ? "DOC" : "FILE");
         const preview = isMd
-          ? '<a class="btn-open" href="viewer.html?f=' + encodeURIComponent(f.name) + '" target="_blank" rel="noopener">预览</a>'
-          : (isWord
-              ? '<a class="btn-open" href="pdfview.html?f=' + encodeURIComponent(dir + f.name.replace(/\.docx?$/i, ".pdf")) + '" target="_blank" rel="noopener">预览</a>'
+          ? '<a class="btn-open" href="viewer.html?f=' + encodeURIComponent("知识点集合/" + f.name) + '" target="_blank" rel="noopener">预览</a>'
+          : (f.md
+              ? '<a class="btn-open" href="viewer.html?f=' + encodeURIComponent("上机题/" + f.md) + '" target="_blank" rel="noopener">预览</a>'
               : '');
         card.innerHTML =
           '<div class="file-top">' +

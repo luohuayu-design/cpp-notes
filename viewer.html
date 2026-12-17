@@ -157,27 +157,26 @@
 <script>
   (function () {
     var params = new URLSearchParams(location.search);
-    var DIRS = { zsd: "知识点集合/", sjj: "上机题/" };
-    var BASE = DIRS[params.get("d")] || DIRS.zsd;
-    var name = params.get("f") || "";
+    var raw = params.get("f") || "";
 
     var contentEl = document.getElementById("content");
     var nameEl = document.getElementById("fileName");
     var dlEl = document.getElementById("downloadBtn");
 
-    // 安全校验：只允许读取 知识点集合 下的 .md 文件
-    if (!name || name.indexOf("/") !== -1 || name.indexOf("\\") !== -1 || !/\.md$/i.test(name)) {
+    // 安全校验：允许子目录，禁止绝对路径和 .. 跳转
+    if (!raw || raw.indexOf("..") !== -1 || raw.indexOf("\\") !== -1 || raw.charAt(0) === "/" || !/\.md$/i.test(raw)) {
       contentEl.innerHTML = '<div class="error">参数不正确，请从下载页重新进入。</div>';
       nameEl.textContent = "无法打开";
       dlEl.style.display = "none";
       return;
     }
 
-    var fileUrl = BASE + encodeURIComponent(name);
-    nameEl.textContent = name.replace(/\.md$/i, "");
+    var baseName = raw.split("/").pop();
+    var fileUrl = raw.split("/").map(encodeURIComponent).join("/");
+    nameEl.textContent = baseName.replace(/\.md$/i, "");
     dlEl.href = fileUrl;
-    dlEl.setAttribute("download", name);
-    document.title = name.replace(/\.md$/i, "") + " · C++ 知识点";
+    dlEl.setAttribute("download", baseName);
+    document.title = baseName.replace(/\.md$/i, "") + " · C++ 学习资料";
 
     contentEl.innerHTML = '<p class="tip">正在加载…</p>';
 
