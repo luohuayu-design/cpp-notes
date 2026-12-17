@@ -195,6 +195,39 @@
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+  /* 上传面板 */
+  .modal {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(15, 23, 42, .45);
+    display: none; align-items: center; justify-content: center;
+    padding: 18px;
+  }
+  .modal.show { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 420px;
+    background: #fff; border-radius: 16px;
+    padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,.22);
+  }
+  .modal-head { display: flex; align-items: center; margin-bottom: 6px; }
+  .modal-head h3 { font-size: 17px; }
+  .modal-close {
+    margin-left: auto; border: none; background: transparent;
+    font-size: 22px; line-height: 1; color: #8a93a8; cursor: pointer;
+  }
+  .modal-desc { font-size: 13px; color: var(--ink-2); margin-bottom: 14px; }
+  .drop {
+    display: block; text-align: center; cursor: pointer;
+    border: 1.5px dashed #c8d5ff; border-radius: 12px;
+    background: #f7f9ff; padding: 22px 14px;
+    font-size: 14px; color: var(--brand-2); font-weight: 600;
+    word-break: break-all;
+  }
+  .drop small { display: block; margin-top: 8px; font-weight: 400; font-size: 12px; color: var(--ink-2); }
+  .modal .btn-main { width: 100%; margin-top: 14px; }
+  .upload-status { margin-top: 10px; font-size: 13px; color: var(--ink-2); min-height: 18px; word-break: break-all; }
+  .upload-status.ok { color: var(--ok); }
+  .upload-status.err { color: #d14343; }
+
   @media (max-width: 560px) {
     header { padding: 38px 0 34px; }
     header h1 { font-size: 24px; }
@@ -228,6 +261,7 @@
     </div>
     <button class="btn btn-ghost" id="copyAll">复制全部链接</button>
     <button class="btn btn-main" id="downloadAll">下载全部文档</button>
+    <button class="btn btn-ghost" id="uploadOpen">上传资源</button>
   </div>
 
   <div id="groups"></div>
@@ -239,12 +273,32 @@
       <li>单个下载：点每个卡片右下角的「下载」按钮，即可保存对应的 <code>.md</code> 文件。</li>
       <li>全部下载：点上方「下载全部文档」，浏览器会依次弹出保存框；如果提示"允许下载多个文件"，选择允许即可。</li>
       <li>在线阅读：点「预览」会打开排版好的阅读页（手机上也能正常阅读表格和代码）。</li>
+      <li>上传资源：仅在本机服务器地址下可用；文件保存在电脑的「上传待审核」文件夹里，审核通过后才加入网站。</li>
       <li>部署到班级服务器：把 <code>index.html</code> 和 <code>知识点集合</code> 文件夹一起放到服务器网站目录下，保持两者相对位置不变，访问 <code>http://服务器地址/index.html</code> 即可。</li>
     </ol>
   </footer>
 </div>
 
 <div class="toast" id="toast"></div>
+
+<!-- 上传面板：仅本机服务器可用，GitHub Pages 上自动禁用 -->
+<div class="modal" id="uploadModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>上传资源</h3>
+      <button class="modal-close" id="uploadClose" type="button">&times;</button>
+    </div>
+    <p class="modal-desc">文件会保存到本机「上传待审核」文件夹，审核通过后才会加入网站。</p>
+    <label class="drop" for="uploadFile">
+      <span id="uploadFileName">点击选择文件</span>
+      <small>支持 md / txt / pdf / docx / pptx / xlsx / zip / 图片 / cpp，单个不超过 25MB</small>
+    </label>
+    <input type="file" id="uploadFile" hidden
+           accept=".md,.txt,.pdf,.docx,.pptx,.xlsx,.zip,.png,.jpg,.jpeg,.gif,.cpp,.h">
+    <button class="btn btn-main" id="uploadSubmit" type="button" disabled>开始上传</button>
+    <div class="upload-status" id="uploadStatus"></div>
+  </div>
+</div>
 
 <script>
   // 文档清单：分类 -> 文件列表
@@ -477,6 +531,83 @@
       }, i * 500);
     });
   });
+  // ===== 上传资源（仅本机服务器可用，GitHub Pages 自动禁用） =====
+  (function () {
+    var openBtn = document.getElementById("uploadOpen");
+    var modal = document.getElementById("uploadModal");
+    var closeBtn = document.getElementById("uploadClose");
+    var fileInput = document.getElementById("uploadFile");
+    var fileNameEl = document.getElementById("uploadFileName");
+    var submitBtn = document.getElementById("uploadSubmit");
+    var statusEl = document.getElementById("uploadStatus");
+
+    var isStaticHost = /\.github\.io$/i.test(location.hostname) || location.protocol === "file:";
+    if (isStaticHost) {
+      openBtn.disabled = true;
+      openBtn.textContent = "上传资源（仅本机）";
+      openBtn.title = "上传功能仅在本机服务器（局域网地址）下可用";
+      return;
+    }
+
+    function setStatus(text, cls) {
+      statusEl.textContent = text;
+      statusEl.className = "upload-status" + (cls ? " " + cls : "");
+    }
+    function closeModal() { modal.classList.remove("show"); }
+
+    openBtn.addEventListener("click", function () {
+      modal.classList.add("show");
+      setStatus("");
+    });
+    closeBtn.addEventListener("click", closeModal);
+    modal.addEventListener("click", function (e) {
+      if (e.target === modal) closeModal();
+    });
+
+    fileInput.addEventListener("change", function () {
+      var f = fileInput.files[0];
+      fileNameEl.textContent = f ? f.name : "点击选择文件";
+      submitBtn.disabled = !f;
+      setStatus("");
+    });
+
+    submitBtn.addEventListener("click", function () {
+      var f = fileInput.files[0];
+      if (!f) return;
+      if (f.size > 25 * 1024 * 1024) {
+        setStatus("文件超过 25MB，不能上传", "err");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      setStatus("上传中 0%");
+
+      var xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/upload");
+      xhr.setRequestHeader("X-File-Name", encodeURIComponent(f.name));
+      xhr.upload.onprogress = function (e) {
+        if (e.lengthComputable) setStatus("上传中 " + Math.round(e.loaded / e.total * 100) + "%");
+      };
+      xhr.onload = function () {
+        var data = null;
+        try { data = JSON.parse(xhr.responseText); } catch (err) {}
+        if (xhr.status === 200 && data && data.ok) {
+          setStatus("上传成功，等待审核：" + data.file, "ok");
+          fileInput.value = "";
+          fileNameEl.textContent = "点击选择文件";
+        } else {
+          setStatus((data && data.msg) || ("上传失败（HTTP " + xhr.status + "）"), "err");
+          submitBtn.disabled = false;
+        }
+      };
+      xhr.onerror = function () {
+        setStatus("上传失败，请确认连接的是本机服务器", "err");
+        submitBtn.disabled = false;
+      };
+      xhr.send(f);
+    });
+  })();
+
 </script>
 
 </body>
