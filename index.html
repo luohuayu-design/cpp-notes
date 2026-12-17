@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>C++ 学习资料下载 | 知识点文档</title>
+<style>
+  :root {
+    --bg: #f5f7fb;
+    --card: #ffffff;
+    --ink: #1b2333;
+    --ink-2: #5a6478;
+    --line: #e3e8f2;
+    --brand: #2f5bff;
+    --brand-2: #1d3fd6;
+    --brand-soft: #eaf0ff;
+    --ok: #0e9f6e;
+    --shadow: 0 6px 24px rgba(23, 43, 99, .08);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.6;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+
+  /* 顶部 */
+  header {
+    background: linear-gradient(135deg, #1b2a5e 0%, #2f5bff 60%, #4f7bff 100%);
+    color: #fff;
+    padding: 52px 0 46px;
+  }
+  .badge-top {
+    display: inline-block;
+    font-size: 12px;
+    letter-spacing: .12em;
+    background: rgba(255,255,255,.16);
+    border: 1px solid rgba(255,255,255,.28);
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin-bottom: 16px;
+  }
+  header h1 { font-size: 32px; font-weight: 700; letter-spacing: .02em; }
+  header p.sub { color: rgba(255,255,255,.82); margin-top: 8px; font-size: 15px; }
+  .stats {
+    display: flex; gap: 14px; flex-wrap: wrap; margin-top: 24px;
+  }
+  .stat {
+    background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.22);
+    border-radius: 12px;
+    padding: 10px 18px;
+    font-size: 14px;
+  }
+  .stat b { font-size: 20px; margin-right: 4px; }
+
+  /* 工具条 */
+  .toolbar {
+    display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+    margin: -22px 0 26px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 14px 16px;
+  }
+  .search {
+    flex: 1; min-width: 220px;
+    display: flex; align-items: center; gap: 8px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 9px 12px;
+  }
+  .search input {
+    flex: 1; border: none; outline: none; background: transparent;
+    font-size: 14px; color: var(--ink);
+    font-family: inherit;
+  }
+  .search svg { flex: none; opacity: .55; }
+  .btn {
+    border: none; cursor: pointer; font-family: inherit;
+    font-size: 14px; font-weight: 600;
+    border-radius: 10px; padding: 10px 18px;
+    transition: .18s;
+  }
+  .btn-main { background: var(--brand); color: #fff; }
+  .btn-main:hover { background: var(--brand-2); }
+  .btn-main:disabled { background: #9db0e8; cursor: not-allowed; }
+  .btn-ghost {
+    background: #fff; color: var(--brand-2);
+    border: 1px solid #c8d5ff;
+  }
+  .btn-ghost:hover { background: var(--brand-soft); }
+
+  /* 分组 */
+  section.group { margin-bottom: 34px; }
+  .group-head {
+    display: flex; align-items: baseline; gap: 10px;
+    margin-bottom: 14px; padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .group-head h2 { font-size: 18px; font-weight: 700; }
+  .group-head span { font-size: 13px; color: var(--ink-2); }
+  .group-head .count {
+    margin-left: auto; font-size: 12px; color: var(--ink-2);
+    background: var(--brand-soft); color: var(--brand-2);
+    padding: 2px 10px; border-radius: 999px;
+  }
+
+  .grid {
+    display: grid; gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+  .file {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 16px 14px;
+    display: flex; flex-direction: column; gap: 10px;
+    transition: .18s;
+  }
+  .file:hover {
+    border-color: #b9c8ff;
+    box-shadow: var(--shadow);
+    transform: translateY(-2px);
+  }
+  .file-top { display: flex; gap: 12px; align-items: flex-start; }
+  .ico {
+    flex: none; width: 40px; height: 40px; border-radius: 10px;
+    background: var(--brand-soft); color: var(--brand-2);
+    display: flex; align-items: center; justify-content: center;
+    font-family: Consolas, monospace; font-size: 12px; font-weight: 700;
+  }
+  .file-name {
+    font-size: 14.5px; font-weight: 600; word-break: break-all;
+    line-height: 1.45;
+  }
+  .file-meta { font-size: 12.5px; color: var(--ink-2); margin-top: 3px; }
+  .file-actions { display: flex; gap: 8px; margin-top: 2px; }
+  .btn-dl {
+    flex: 1; text-align: center; text-decoration: none;
+    background: var(--brand-soft); color: var(--brand-2);
+    font-size: 13px; font-weight: 600;
+    border-radius: 9px; padding: 8px 10px;
+    transition: .18s;
+  }
+  .btn-dl:hover { background: var(--brand); color: #fff; }
+  .btn-open {
+    text-decoration: none; font-size: 13px; font-weight: 600;
+    color: var(--ink-2); border: 1px solid var(--line);
+    border-radius: 9px; padding: 8px 12px;
+    transition: .18s; white-space: nowrap;
+  }
+  .btn-open:hover { color: var(--brand-2); border-color: #b9c8ff; }
+  .btn-copy {
+    flex: none; cursor: pointer; font-family: inherit;
+    font-size: 13px; font-weight: 600;
+    color: var(--ink-2); background: #fff;
+    border: 1px dashed var(--line); border-radius: 9px;
+    padding: 8px 10px; transition: .18s; white-space: nowrap;
+  }
+  .btn-copy:hover { color: var(--brand-2); border-color: #b9c8ff; background: var(--brand-soft); }
+  .btn-copy.done { color: var(--ok); border-color: #b7e6d3; border-style: solid; background: #f0fbf6; }
+
+  .empty {
+    text-align: center; color: var(--ink-2); font-size: 14px;
+    padding: 40px 0; display: none;
+  }
+
+  /* 底部说明 */
+  footer {
+    margin-top: 46px; padding: 26px 0 40px;
+    border-top: 1px solid var(--line);
+    color: var(--ink-2); font-size: 13px;
+  }
+  footer h3 { color: var(--ink); font-size: 15px; margin-bottom: 10px; }
+  footer code {
+    font-family: Consolas, monospace; font-size: 12.5px;
+    background: #eef2fa; border-radius: 6px; padding: 2px 6px;
+    color: #2b3a67;
+  }
+  footer ol { padding-left: 20px; }
+  footer li { margin: 6px 0; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(80px);
+    background: #1b2333; color: #fff; font-size: 13.5px;
+    padding: 11px 20px; border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.2);
+    opacity: 0; transition: .25s; pointer-events: none; z-index: 99;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 560px) {
+    header { padding: 38px 0 34px; }
+    header h1 { font-size: 24px; }
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="badge-top">C++ 学习资料站</div>
+    <h1>C++ 知识点文档下载</h1>
+    <p class="sub">大一 C++ 备考 / 复习资料，共 15 份 Markdown 文档，可单独下载任意一份</p>
+    <div class="stats">
+      <div class="stat"><b id="stat-files">15</b>份文档</div>
+      <div class="stat"><b id="stat-size">110</b>KB 总计</div>
+      <div class="stat"><b>Markdown</b>.md 格式</div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="toolbar">
+    <div class="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5a6478" stroke-width="2">
+        <circle cx="11" cy="11" r="7"></circle>
+        <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+      </svg>
+      <input id="search" type="text" placeholder="搜索文件名，例如：指针、数组、循环">
+    </div>
+    <button class="btn btn-ghost" id="copyAll">复制全部链接</button>
+    <button class="btn btn-main" id="downloadAll">下载全部文档</button>
+  </div>
+
+  <div id="groups"></div>
+  <div class="empty" id="empty">没有找到匹配的文档</div>
+
+  <footer>
+    <h3>怎么用这个页面</h3>
+    <ol>
+      <li>单个下载：点每个卡片右下角的「下载」按钮，即可保存对应的 <code>.md</code> 文件。</li>
+      <li>全部下载：点上方「下载全部文档」，浏览器会依次弹出保存框；如果提示"允许下载多个文件"，选择允许即可。</li>
+      <li>在线阅读：点「预览」会在浏览器里直接打开文档内容。</li>
+      <li>部署到班级服务器：把 <code>index.html</code> 和 <code>知识点集合</code> 文件夹一起放到服务器网站目录下，保持两者相对位置不变，访问 <code>http://服务器地址/index.html</code> 即可。</li>
+    </ol>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // 文档清单：分类 -> 文件列表
+  // path 相对于本页面所在目录
+  const DATA = [
+    {
+      group: "复习总纲",
+      desc: "考试前从头到尾过一遍",
+      files: [
+        { name: "00_C++期中知识点总复习.md", size: "25.8 KB", tag: "总复习" }
+      ]
+    },
+    {
+      group: "第一部分 · 基础入门",
+      desc: "建项目、变量、输入输出、运算符",
+      files: [
+        { name: "01_创建项目与代码骨架.md", size: "6.2 KB", tag: "01" },
+        { name: "02_变量与数据类型.md", size: "8.7 KB", tag: "02" },
+        { name: "03_输入输出与格式控制.md", size: "4.4 KB", tag: "03" },
+        { name: "04_运算符.md", size: "5.9 KB", tag: "04" }
+      ]
+    },
+    {
+      group: "第二部分 · 流程控制与函数",
+      desc: "分支、循环、函数",
+      files: [
+        { name: "05_分支.md", size: "5.3 KB", tag: "05" },
+        { name: "06_函数.md", size: "5.7 KB", tag: "06" },
+        { name: "07_循环.md", size: "4.8 KB", tag: "07" }
+      ]
+    },
+    {
+      group: "第三部分 · 数据结构",
+      desc: "数组、字符串",
+      files: [
+        { name: "08_数组.md", size: "11.7 KB", tag: "08" },
+        { name: "09_字符串.md", size: "3.8 KB", tag: "09" }
+      ]
+    },
+    {
+      group: "第四部分 · 题型模板",
+      desc: "能直接套用的代码模板",
+      files: [
+        { name: "10_常见题型模板.md", size: "4.9 KB", tag: "10" }
+      ]
+    },
+    {
+      group: "第五部分 · 进阶新章节",
+      desc: "期中之后继续学",
+      files: [
+        { name: "11_指针.md", size: "8.5 KB", tag: "11" },
+        { name: "12_结构体.md", size: "9.3 KB", tag: "12" }
+      ]
+    },
+    {
+      group: "期中题解",
+      desc: "2023 期中样题两道大题",
+      files: [
+        { name: "期中样题23_解析.md", size: "7.0 KB", tag: "题解" },
+        { name: "期中样题23_知识点复习.md", size: "9.8 KB", tag: "复习" }
+      ]
+    }
+  ];
+
+  const BASE = "知识点集合/";
+  const groupsEl = document.getElementById("groups");
+  const emptyEl = document.getElementById("empty");
+  const searchEl = document.getElementById("search");
+  const toastEl = document.getElementById("toast");
+
+  // 统计总数和总大小
+  let totalCount = 0, totalKB = 0;
+  DATA.forEach(g => g.files.forEach(f => {
+    totalCount++;
+    totalKB += parseFloat(f.size);
+  }));
+  document.getElementById("stat-files").textContent = totalCount;
+  document.getElementById("stat-size").textContent = Math.round(totalKB);
+
+  // 渲染
+  function render(keyword) {
+    const kw = (keyword || "").trim().toLowerCase();
+    groupsEl.innerHTML = "";
+    let shown = 0;
+
+    DATA.forEach(group => {
+      const matched = group.files.filter(f =>
+        !kw || f.name.toLowerCase().includes(kw) || group.group.toLowerCase().includes(kw)
+      );
+      if (matched.length === 0) return;
+      shown += matched.length;
+
+      const sec = document.createElement("section");
+      sec.className = "group";
+
+      const head = document.createElement("div");
+      head.className = "group-head";
+      head.innerHTML =
+        '<h2>' + group.group + '</h2>' +
+        '<span>' + group.desc + '</span>' +
+        '<span class="count">' + matched.length + ' 份</span>';
+      sec.appendChild(head);
+
+      const grid = document.createElement("div");
+      grid.className = "grid";
+
+      matched.forEach(f => {
+        const card = document.createElement("div");
+        card.className = "file";
+
+        const href = BASE + encodeURIComponent(f.name);
+        const link = new URL(href, location.href).href;
+        card.innerHTML =
+          '<div class="file-top">' +
+            '<div class="ico">MD</div>' +
+            '<div>' +
+              '<div class="file-name">' + f.name + '</div>' +
+              '<div class="file-meta">Markdown 文档 · ' + f.size + ' · ' + f.tag + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="file-actions">' +
+            '<a class="btn-dl" href="' + href + '" download="' + f.name + '">下载</a>' +
+            '<a class="btn-open" href="' + href + '" target="_blank" rel="noopener">预览</a>' +
+            '<button type="button" class="btn-copy" data-link="' + link.replace(/"/g, "&quot;") + '">复制链接</button>' +
+          '</div>';
+
+        grid.appendChild(card);
+      });
+
+      sec.appendChild(grid);
+      groupsEl.appendChild(sec);
+    });
+
+    emptyEl.style.display = shown === 0 ? "block" : "none";
+  }
+
+  render("");
+
+  searchEl.addEventListener("input", function () {
+    render(this.value);
+  });
+
+  // 提示
+  let toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+  }
+
+  // 复制文本：HTTPS 用剪贴板 API；普通 HTTP（班级服务器）自动走降级方案
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-1000px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy") ? resolve() : reject(new Error("copy failed"));
+      } catch (e) {
+        reject(e);
+      }
+      document.body.removeChild(ta);
+    });
+  }
+
+  // 单个文件：复制链接（事件委托，页面重新渲染后依然有效）
+  groupsEl.addEventListener("click", function (e) {
+    const btn = e.target.closest(".btn-copy");
+    if (!btn) return;
+    copyText(btn.dataset.link).then(function () {
+      btn.textContent = "已复制";
+      btn.classList.add("done");
+      setTimeout(function () {
+        btn.textContent = "复制链接";
+        btn.classList.remove("done");
+      }, 1500);
+    }).catch(function () {
+      toast("复制失败，请手动复制");
+    });
+  });
+
+  // 复制全部链接：一行一条，直接粘到群里
+  const btnCopyAll = document.getElementById("copyAll");
+  btnCopyAll.addEventListener("click", function () {
+    const links = [];
+    DATA.forEach(function (g) {
+      g.files.forEach(function (f) {
+        links.push(new URL(BASE + encodeURIComponent(f.name), location.href).href);
+      });
+    });
+    copyText(links.join("\n")).then(function () {
+      toast("已复制 " + links.length + " 条下载链接");
+    }).catch(function () {
+      toast("复制失败，请手动复制");
+    });
+  });
+
+  // 全部下载：依次触发
+  const btnAll = document.getElementById("downloadAll");
+  btnAll.addEventListener("click", function () {
+    const files = [];
+    DATA.forEach(g => g.files.forEach(f => files.push(f.name)));
+
+    btnAll.disabled = true;
+    toast("开始下载 " + files.length + " 个文件，请在弹窗中允许下载");
+
+    files.forEach((name, i) => {
+      setTimeout(() => {
+        const a = document.createElement("a");
+        a.href = BASE + encodeURIComponent(name);
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        if (i === files.length - 1) {
+          setTimeout(() => {
+            btnAll.disabled = false;
+            toast("全部下载已触发");
+          }, 600);
+        }
+      }, i * 500);
+    });
+  });
+</script>
+
+</body>
+</html>
