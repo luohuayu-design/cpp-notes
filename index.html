@@ -96,41 +96,56 @@
   }
   .btn-ghost:hover { background: var(--brand-soft); }
 
-  /* 分组 */
-  section.group { margin-bottom: 34px; }
-  .group-head {
-    display: flex; align-items: baseline; gap: 10px;
-    margin-bottom: 14px; padding-bottom: 10px;
-    border-bottom: 1px solid var(--line);
+  /* 分类卡片（文件夹式） */
+  .cat-grid {
+    display: grid; gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   }
-  .group-head h2 { font-size: 18px; font-weight: 700; }
-  .group-head span { font-size: 13px; color: var(--ink-2); }
-  .group-head .count {
-    margin-left: auto; font-size: 12px; color: var(--ink-2);
+  .cat {
+    text-align: left; font-family: inherit; cursor: pointer;
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 18px;
+    display: flex; flex-direction: column; gap: 8px;
+    transition: .18s;
+    box-shadow: 0 1px 2px rgba(23, 43, 99, .04);
+  }
+  .cat:hover, .cat:focus-visible {
+    border-color: #b9c8ff; box-shadow: var(--shadow);
+    transform: translateY(-2px); outline: none;
+  }
+  .cat-ico {
+    width: 44px; height: 44px; border-radius: 12px;
     background: var(--brand-soft); color: var(--brand-2);
-    padding: 2px 10px; border-radius: 999px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 700;
   }
+  .cat-name { font-size: 15.5px; font-weight: 700; line-height: 1.4; }
+  .cat-desc { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+  .cat-foot {
+    margin-top: auto; padding-top: 6px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.5px; color: var(--brand-2); font-weight: 600;
+  }
+  .cat-foot .arrow-r { transition: transform .18s; }
+  .cat:hover .arrow-r { transform: translateX(3px); }
 
-  .group-head {
-    cursor: pointer; user-select: none;
-  }
-  .group-head .arrow {
-    flex: none; margin-left: 10px; font-size: 12px; color: var(--ink-2);
-    transition: transform .18s;
-  }
-  .group.collapsed .arrow { transform: rotate(-90deg); }
-  .group.collapsed .grid { display: none; }
-
-  .list-tools {
+  /* 分类详情 */
+  .crumb {
     display: flex; align-items: center; gap: 10px;
-    margin: -10px 0 18px; font-size: 13px; color: var(--ink-2);
+    margin: -6px 0 18px; font-size: 13px; color: var(--ink-2);
   }
-  .list-tools button {
-    margin-left: auto; border: 1px solid var(--line); background: #fff;
-    color: var(--brand-2); font-family: inherit; font-size: 13px; font-weight: 600;
-    border-radius: 8px; padding: 6px 12px; cursor: pointer;
+  .crumb button {
+    border: 1px solid var(--line); background: #fff; color: var(--ink-2);
+    font-family: inherit; font-size: 13.5px; font-weight: 600;
+    border-radius: 9px; padding: 8px 12px; cursor: pointer;
+    transition: .18s;
   }
-  .list-tools button:hover { border-color: #b9c8ff; background: var(--brand-soft); }
+  .crumb button:hover { color: var(--brand-2); border-color: #b9c8ff; }
+  .crumb b { color: var(--ink); font-size: 14px; }
+
+  .view-head { margin-bottom: 16px; }
+  .view-head h2 { font-size: 20px; font-weight: 700; }
+  .view-head p { font-size: 13px; color: var(--ink-2); margin-top: 4px; }
 
   .grid {
     display: grid; gap: 14px;
@@ -250,9 +265,34 @@
   .upload-status.err { color: #d14343; }
 
   @media (max-width: 560px) {
-    header { padding: 38px 0 34px; }
-    header h1 { font-size: 24px; }
+    .wrap { padding: 0 14px; }
+    header { padding: 30px 0 26px; }
+    header h1 { font-size: 22px; }
+    header p.sub { font-size: 13.5px; }
+    .badge-top { font-size: 11px; margin-bottom: 10px; }
+    .stats { gap: 8px; margin-top: 16px; }
+    .stat { padding: 7px 12px; font-size: 12.5px; border-radius: 10px; }
+    .stat b { font-size: 16px; }
+    .toolbar { margin: -18px 0 18px; padding: 10px; gap: 8px; border-radius: 12px; }
+    .search { flex: 1 1 100%; min-width: 0; }
+    .toolbar .btn { flex: 1 1 auto; padding: 11px 12px; }
+    .cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .cat { padding: 14px 12px; gap: 6px; border-radius: 12px; }
+    .cat-ico { width: 36px; height: 36px; border-radius: 10px; font-size: 13px; }
+    .cat-name { font-size: 14px; }
+    .cat-desc {
+      font-size: 12px; display: -webkit-box;
+      -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
     .grid { grid-template-columns: 1fr; }
+    .file { padding: 14px; }
+    .file-actions { flex-wrap: wrap; }
+    .btn-dl, .btn-open, .btn-copy {
+      min-height: 40px; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .view-head h2 { font-size: 18px; }
+    .crumb { margin-top: -8px; }
+    footer { font-size: 12.5px; }
   }
 </style>
 </head>
@@ -285,9 +325,9 @@
     <button class="btn btn-ghost" id="uploadOpen" hidden>上传资源</button>
   </div>
 
-  <div class="list-tools">
-    <span id="groupSummary"></span>
-    <button type="button" id="toggleAll">展开全部</button>
+  <div class="crumb" id="crumb" hidden>
+    <button type="button" id="backHome">← 全部分类</button>
+    <b id="crumbName"></b>
   </div>
 
   <div id="groups"></div>
@@ -296,7 +336,7 @@
   <footer>
     <h3>怎么用这个页面</h3>
     <ol>
-      <li>单个下载：点每个卡片右下角的「下载」按钮，即可保存对应的 <code>.md</code> 文件。</li>
+      <li>浏览方式：先点一个分类卡片进入，再在文件卡片上「预览」或「下载」；点「← 全部分类」返回。</li>
       <li>全部下载：点上方「下载全部文档」，浏览器会依次弹出保存框；如果提示"允许下载多个文件"，选择允许即可。</li>
       <li>在线阅读：点「预览」会打开排版好的阅读页（手机上也能正常阅读表格和代码）。</li>
       <li id="uploadTip">上传资源：仅在本机服务器地址下可用；文件保存在电脑的「上传待审核」文件夹里，审核通过后才加入网站。</li>
@@ -419,98 +459,174 @@
   document.getElementById("stat-files").textContent = totalCount;
   document.getElementById("stat-size").textContent = Math.round(totalKB);
 
-  // 渲染
-  let allOpen = false;
-  let currentKeyword = "";
+  // 视图：分类首页 / 分类详情 / 搜索结果（支持 #g=分类名 深链接）
+  const viewState = { keyword: "" };
 
-  function render(keyword) {
-    const kw = (keyword || "").trim().toLowerCase();
-    currentKeyword = keyword || "";
-    groupsEl.innerHTML = "";
-    let shown = 0;
-    let groupsShown = 0;
-
-    DATA.forEach(group => {
-      const matched = group.files.filter(f =>
-        !kw || f.name.toLowerCase().includes(kw) || group.group.toLowerCase().includes(kw)
-      );
-      if (matched.length === 0) return;
-      shown += matched.length;
-      groupsShown++;
-
-      const open = kw || allOpen;
-      const sec = document.createElement("section");
-      sec.className = "group" + (open ? "" : " collapsed");
-
-      const head = document.createElement("div");
-      head.className = "group-head";
-      head.innerHTML =
-        '<h2>' + group.group + '</h2>' +
-        '<span>' + group.desc + '</span>' +
-        '<span class="count">' + matched.length + ' 份</span>' +
-        '<span class="arrow">▾</span>';
-      head.addEventListener("click", function () {
-        sec.classList.toggle("collapsed");
-      });
-      sec.appendChild(head);
-
-      const grid = document.createElement("div");
-      grid.className = "grid";
-
-      matched.forEach(f => {
-        const card = document.createElement("div");
-        card.className = "file";
-
-        const dir = group.dir || BASE;
-        const href = dir + encodeURIComponent(f.name);
-        const link = new URL(href, location.href).href;
-        const isMd = /\.md$/i.test(f.name);
-        const isWord = /\.docx?$/i.test(f.name);
-        const kind = isMd ? "Markdown 文档" : (isWord ? "Word 文档" : "文件");
-        const icon = isMd ? "MD" : (isWord ? "DOC" : "FILE");
-        const preview = isMd
-          ? '<a class="btn-open" href="viewer.html?f=' + encodeURIComponent("知识点集合/" + f.name) + '" target="_blank" rel="noopener">预览</a>'
-          : (f.md
-              ? '<a class="btn-open" href="viewer.html?f=' + encodeURIComponent("上机题/" + f.md) + '" target="_blank" rel="noopener">预览</a>'
-              : '');
-        card.innerHTML =
-          '<div class="file-top">' +
-            '<div class="ico">' + icon + '</div>' +
-            '<div>' +
-              '<div class="file-name">' + f.name + '</div>' +
-              '<div class="file-meta">' + kind + ' · ' + f.size + ' · ' + f.tag + '</div>' +
-            '</div>' +
-          '</div>' +
-          '<div class="file-actions">' +
-            '<a class="btn-dl" href="' + href + '" download="' + f.name + '">下载</a>' +
-            preview +
-            '<button type="button" class="btn-copy" data-link="' + link.replace(/"/g, "&quot;") + '">复制链接</button>' +
-          '</div>';
-
-        grid.appendChild(card);
-      });
-
-      sec.appendChild(grid);
-      groupsEl.appendChild(sec);
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
     });
-
-    emptyEl.style.display = shown === 0 ? "block" : "none";
-    document.getElementById("groupSummary").textContent =
-      groupsShown + " 个分类 · " + shown + " 个文件";
   }
 
-  render("");
+  function groupFromHash() {
+    var m = /^#g=(.+)$/.exec(location.hash);
+    if (!m) return null;
+    try { return decodeURIComponent(m[1]); } catch (e) { return null; }
+  }
+
+  function findGroup(name) {
+    for (var i = 0; i < DATA.length; i++) {
+      if (DATA[i].group === name) return DATA[i];
+    }
+    return null;
+  }
+
+  function iconOf(group, index) {
+    var tag = group.files[0] ? group.files[0].tag : "";
+    if (/^\d{1,2}$/.test(tag)) return tag;
+    var map = { "复习总纲": "总", "重点专题 · 重要": "专", "期中题解": "题", "上机题": "机" };
+    return map[group.group] || String(index + 1).padStart(2, "0");
+  }
+
+  function fileCard(group, f, showGroupName) {
+    const card = document.createElement("div");
+    card.className = "file";
+
+    const dir = group.dir || BASE;
+    const href = dir + encodeURIComponent(f.name);
+    const link = new URL(href, location.href).href;
+    const isMd = /\.md$/i.test(f.name);
+    const isWord = /\.docx?$/i.test(f.name);
+    const kind = isMd ? "Markdown 文档" : (isWord ? "Word 文档" : "文件");
+    const icon = isMd ? "MD" : (isWord ? "DOC" : "FILE");
+    const preview = isMd
+      ? '<a class="btn-open" href="viewer.html?f=' + encodeURIComponent("知识点集合/" + f.name) + '" target="_blank" rel="noopener">预览</a>'
+      : (f.md
+          ? '<a class="btn-open" href="viewer.html?f=' + encodeURIComponent("上机题/" + f.md) + '" target="_blank" rel="noopener">预览</a>'
+          : '');
+    const meta = (showGroupName ? escapeHtml(group.group) + " · " : "") + kind + " · " + f.size + " · " + f.tag;
+
+    card.innerHTML =
+      '<div class="file-top">' +
+        '<div class="ico">' + icon + '</div>' +
+        '<div>' +
+          '<div class="file-name">' + escapeHtml(f.name) + '</div>' +
+          '<div class="file-meta">' + meta + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="file-actions">' +
+        '<a class="btn-dl" href="' + href + '" download="' + f.name + '">下载</a>' +
+        preview +
+        '<button type="button" class="btn-copy" data-link="' + link.replace(/"/g, "&quot;") + '">复制链接</button>' +
+      '</div>';
+    return card;
+  }
+
+  function renderHome() {
+    const grid = document.createElement("div");
+    grid.className = "cat-grid";
+
+    DATA.forEach(function (g, i) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cat";
+      btn.innerHTML =
+        '<span class="cat-ico">' + iconOf(g, i) + '</span>' +
+        '<span class="cat-name">' + escapeHtml(g.group) + '</span>' +
+        '<span class="cat-desc">' + escapeHtml(g.desc) + '</span>' +
+        '<span class="cat-foot"><span>' + g.files.length + ' 份文件</span><span class="arrow-r">→</span></span>';
+      btn.addEventListener("click", function () {
+        location.hash = "#g=" + encodeURIComponent(g.group);
+      });
+      grid.appendChild(btn);
+    });
+
+    groupsEl.appendChild(grid);
+    emptyEl.style.display = "none";
+  }
+
+  function renderGroup(group) {
+    const head = document.createElement("div");
+    head.className = "view-head";
+    head.innerHTML = '<h2>' + escapeHtml(group.group) + '</h2>' +
+      '<p>' + escapeHtml(group.desc) + ' · 共 ' + group.files.length + ' 份</p>';
+    groupsEl.appendChild(head);
+
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    group.files.forEach(function (f) {
+      grid.appendChild(fileCard(group, f, false));
+    });
+    groupsEl.appendChild(grid);
+    emptyEl.style.display = "none";
+  }
+
+  function renderSearch(kw) {
+    const head = document.createElement("div");
+    head.className = "view-head";
+
+    const results = [];
+    DATA.forEach(function (g) {
+      g.files.forEach(function (f) {
+        if (f.name.toLowerCase().indexOf(kw) !== -1 || g.group.toLowerCase().indexOf(kw) !== -1) {
+          results.push({ group: g, file: f });
+        }
+      });
+    });
+
+    head.innerHTML = '<h2>搜索结果</h2><p>“' + escapeHtml(kw) + '” 共找到 ' + results.length + ' 份文件</p>';
+    groupsEl.appendChild(head);
+
+    if (results.length) {
+      const grid = document.createElement("div");
+      grid.className = "grid";
+      results.forEach(function (r) {
+        grid.appendChild(fileCard(r.group, r.file, true));
+      });
+      groupsEl.appendChild(grid);
+    }
+    emptyEl.style.display = results.length ? "none" : "block";
+  }
+
+  function render() {
+    groupsEl.innerHTML = "";
+    const kw = viewState.keyword.trim().toLowerCase();
+    const name = groupFromHash();
+    const group = name ? findGroup(name) : null;
+    const crumb = document.getElementById("crumb");
+
+    if (kw) {
+      crumb.hidden = true;
+      renderSearch(kw);
+      return;
+    }
+    if (group) {
+      crumb.hidden = false;
+      document.getElementById("crumbName").textContent = group.group;
+      renderGroup(group);
+      window.scrollTo(0, 0);
+      return;
+    }
+
+    crumb.hidden = true;
+    renderHome();
+  }
+
+  render();
 
   searchEl.addEventListener("input", function () {
-    render(this.value);
+    viewState.keyword = this.value;
+    render();
   });
 
-  const toggleAllBtn = document.getElementById("toggleAll");
-  toggleAllBtn.addEventListener("click", function () {
-    allOpen = !allOpen;
-    toggleAllBtn.textContent = allOpen ? "收起全部" : "展开全部";
-    render(currentKeyword);
+  document.getElementById("backHome").addEventListener("click", function () {
+    viewState.keyword = "";
+    searchEl.value = "";
+    location.hash = "";
+    render();
   });
+
+  window.addEventListener("hashchange", render);
 
   // 提示
   let toastTimer = null;
