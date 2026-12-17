@@ -280,7 +280,6 @@
       </svg>
       <input id="search" type="text" placeholder="搜索文件名，例如：指针、数组、循环">
     </div>
-    <button class="btn btn-ghost" id="copyAll">复制全部链接</button>
     <button class="btn btn-main" id="downloadAll">下载全部文档</button>
     <a class="btn btn-ghost" id="localServerBtn" href="http://10.198.98.86:8765/" hidden>打开本机服务器</a>
     <button class="btn btn-ghost" id="uploadOpen" hidden>上传资源</button>
@@ -472,7 +471,7 @@
         const preview = isMd
           ? '<a class="btn-open" href="viewer.html?f=' + encodeURIComponent(f.name) + '" target="_blank" rel="noopener">预览</a>'
           : (isWord
-              ? '<a class="btn-open" href="' + dir + encodeURIComponent(f.name.replace(/\.docx?$/i, ".pdf")) + '" target="_blank" rel="noopener">预览</a>'
+              ? '<a class="btn-open" href="pdfview.html?f=' + encodeURIComponent(dir + f.name.replace(/\.docx?$/i, ".pdf")) + '" target="_blank" rel="noopener">预览</a>'
               : '');
         card.innerHTML =
           '<div class="file-top">' +
@@ -556,22 +555,6 @@
         btn.textContent = "复制链接";
         btn.classList.remove("done");
       }, 1500);
-    }).catch(function () {
-      toast("复制失败，请手动复制");
-    });
-  });
-
-  // 复制全部链接：一行一条，直接粘到群里
-  const btnCopyAll = document.getElementById("copyAll");
-  btnCopyAll.addEventListener("click", function () {
-    const links = [];
-    DATA.forEach(function (g) {
-      g.files.forEach(function (f) {
-        links.push(new URL((g.dir || BASE) + encodeURIComponent(f.name), location.href).href);
-      });
-    });
-    copyText(links.join("\n")).then(function () {
-      toast("已复制 " + links.length + " 条下载链接");
     }).catch(function () {
       toast("复制失败，请手动复制");
     });
