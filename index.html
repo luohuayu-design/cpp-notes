@@ -261,7 +261,7 @@
     </div>
     <button class="btn btn-ghost" id="copyAll">复制全部链接</button>
     <button class="btn btn-main" id="downloadAll">下载全部文档</button>
-    <button class="btn btn-ghost" id="uploadOpen">上传资源</button>
+    <button class="btn btn-ghost" id="uploadOpen" hidden>上传资源</button>
   </div>
 
   <div id="groups"></div>
@@ -273,7 +273,7 @@
       <li>单个下载：点每个卡片右下角的「下载」按钮，即可保存对应的 <code>.md</code> 文件。</li>
       <li>全部下载：点上方「下载全部文档」，浏览器会依次弹出保存框；如果提示"允许下载多个文件"，选择允许即可。</li>
       <li>在线阅读：点「预览」会打开排版好的阅读页（手机上也能正常阅读表格和代码）。</li>
-      <li>上传资源：仅在本机服务器地址下可用；文件保存在电脑的「上传待审核」文件夹里，审核通过后才加入网站。</li>
+      <li id="uploadTip">上传资源：仅在本机服务器地址下可用；文件保存在电脑的「上传待审核」文件夹里，审核通过后才加入网站。</li>
       <li>部署到班级服务器：把 <code>index.html</code> 和 <code>知识点集合</code> 文件夹一起放到服务器网站目录下，保持两者相对位置不变，访问 <code>http://服务器地址/index.html</code> 即可。</li>
     </ol>
   </footer>
@@ -543,11 +543,14 @@
 
     var isStaticHost = /\.github\.io$/i.test(location.hostname) || location.protocol === "file:";
     if (isStaticHost) {
-      openBtn.disabled = true;
-      openBtn.textContent = "上传资源（仅本机）";
-      openBtn.title = "上传功能仅在本机服务器（局域网地址）下可用";
+      // GitHub Pages / 本地文件打开：不显示上传入口
+      openBtn.hidden = true;
+      var tip = document.getElementById("uploadTip");
+      if (tip) tip.style.display = "none";
       return;
     }
+
+    openBtn.hidden = false;
 
     function setStatus(text, cls) {
       statusEl.textContent = text;
