@@ -363,7 +363,7 @@
     },
     {
       group: "上机题",
-      desc: "老师发的上机作业原题（Word 文档，可在线预览）",
+      desc: "老师发的上机作业原题（Word 文档）",
       dir: "上机题/",
       files: [
         { name: "第01次上机题.doc", size: "47.5 KB", tag: "01" },
@@ -434,8 +434,8 @@
         const preview = isMd
           ? '<a class="btn-open" href="viewer.html?f=' + encodeURIComponent(f.name) + '" target="_blank" rel="noopener">预览</a>'
           : (isWord
-            ? '<a class="btn-open" href="viewer.html?d=sjj&f=' + encodeURIComponent(f.name.replace(/\.docx?$/i, ".md")) + '" target="_blank" rel="noopener">预览</a>'
-            : '');
+              ? '<a class="btn-open" href="' + dir + encodeURIComponent(f.name.replace(/\.docx?$/i, ".pdf")) + '" target="_blank" rel="noopener">预览</a>'
+              : '');
         card.innerHTML =
           '<div class="file-top">' +
             '<div class="ico">' + icon + '</div>' +
