@@ -241,7 +241,7 @@
   <div class="wrap">
     <div class="badge-top">C++ 学习资料站</div>
     <h1>C++ 知识点文档下载</h1>
-    <p class="sub">大一 C++ 备考 / 复习资料，共 15 份 Markdown 文档，可单独下载任意一份</p>
+    <p class="sub">大一 C++ 备考 / 复习资料：知识点文档 + 上机题，可单独下载任意一份</p>
     <div class="stats">
       <div class="stat"><b id="stat-files">15</b>份文档</div>
       <div class="stat"><b id="stat-size">110</b>KB 总计</div>
@@ -294,7 +294,7 @@
       <small>支持 md / txt / pdf / docx / pptx / xlsx / zip / 图片 / cpp，单个不超过 25MB</small>
     </label>
     <input type="file" id="uploadFile" hidden
-           accept=".md,.txt,.pdf,.docx,.pptx,.xlsx,.zip,.png,.jpg,.jpeg,.gif,.cpp,.h">
+           accept=".md,.txt,.pdf,.doc,.docx,.pptx,.xlsx,.zip,.png,.jpg,.jpeg,.gif,.cpp,.h">
     <button class="btn btn-main" id="uploadSubmit" type="button" disabled>开始上传</button>
     <div class="upload-status" id="uploadStatus"></div>
   </div>
@@ -360,6 +360,21 @@
         { name: "期中样题23_解析.md", size: "7.0 KB", tag: "题解" },
         { name: "期中样题23_知识点复习.md", size: "9.8 KB", tag: "复习" }
       ]
+    },
+    {
+      group: "上机题",
+      desc: "老师发的上机作业原题（Word 文档）",
+      dir: "上机题/",
+      files: [
+        { name: "第01次上机题.doc", size: "47.5 KB", tag: "01" },
+        { name: "第02次上机题.doc", size: "54.0 KB", tag: "02" },
+        { name: "第03次上机题.docx", size: "18.9 KB", tag: "03" },
+        { name: "第04次上机题.docx", size: "31.8 KB", tag: "04" },
+        { name: "第05次上机题.docx", size: "37.9 KB", tag: "05" },
+        { name: "第06次上机题.doc", size: "60.0 KB", tag: "06" },
+        { name: "第07次上机题.doc", size: "62.0 KB", tag: "07" },
+        { name: "第08次上机题.doc", size: "43.5 KB", tag: "08" }
+      ]
     }
   ];
 
@@ -409,19 +424,27 @@
         const card = document.createElement("div");
         card.className = "file";
 
-        const href = BASE + encodeURIComponent(f.name);
+        const dir = group.dir || BASE;
+        const href = dir + encodeURIComponent(f.name);
         const link = new URL(href, location.href).href;
+        const isMd = /\.md$/i.test(f.name);
+        const isWord = /\.docx?$/i.test(f.name);
+        const kind = isMd ? "Markdown 文档" : (isWord ? "Word 文档" : "文件");
+        const icon = isMd ? "MD" : (isWord ? "DOC" : "FILE");
+        const preview = isMd
+          ? '<a class="btn-open" href="viewer.html?f=' + encodeURIComponent(f.name) + '" target="_blank" rel="noopener">预览</a>'
+          : '';
         card.innerHTML =
           '<div class="file-top">' +
-            '<div class="ico">MD</div>' +
+            '<div class="ico">' + icon + '</div>' +
             '<div>' +
               '<div class="file-name">' + f.name + '</div>' +
-              '<div class="file-meta">Markdown 文档 · ' + f.size + ' · ' + f.tag + '</div>' +
+              '<div class="file-meta">' + kind + ' · ' + f.size + ' · ' + f.tag + '</div>' +
             '</div>' +
           '</div>' +
           '<div class="file-actions">' +
             '<a class="btn-dl" href="' + href + '" download="' + f.name + '">下载</a>' +
-            '<a class="btn-open" href="viewer.html?f=' + encodeURIComponent(f.name) + '" target="_blank" rel="noopener">预览</a>' +
+            preview +
             '<button type="button" class="btn-copy" data-link="' + link.replace(/"/g, "&quot;") + '">复制链接</button>' +
           '</div>';
 
@@ -495,7 +518,7 @@
     const links = [];
     DATA.forEach(function (g) {
       g.files.forEach(function (f) {
-        links.push(new URL(BASE + encodeURIComponent(f.name), location.href).href);
+        links.push(new URL((g.dir || BASE) + encodeURIComponent(f.name), location.href).href);
       });
     });
     copyText(links.join("\n")).then(function () {
@@ -509,16 +532,16 @@
   const btnAll = document.getElementById("downloadAll");
   btnAll.addEventListener("click", function () {
     const files = [];
-    DATA.forEach(g => g.files.forEach(f => files.push(f.name)));
+    DATA.forEach(g => g.files.forEach(f => files.push({ dir: g.dir || BASE, name: f.name })));
 
     btnAll.disabled = true;
     toast("开始下载 " + files.length + " 个文件，请在弹窗中允许下载");
 
-    files.forEach((name, i) => {
+    files.forEach((item, i) => {
       setTimeout(() => {
         const a = document.createElement("a");
-        a.href = BASE + encodeURIComponent(name);
-        a.download = name;
+        a.href = item.dir + encodeURIComponent(item.name);
+        a.download = item.name;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
