@@ -1337,14 +1337,525 @@
     return { code: out, fixed: changed };
   }
 
+  /* ---- 以下预处理与 App 内置编辑器（editor.html 的 prepareCode）保持一致 ----
+     作用：把 JSCPP 不认、但 Dev-C++ / 机房环境能跑的写法自动改写成等价写法，
+     这样 App 里能过的代码，闯关页也能过。 */
+  var stringVarNames = [];
+  var helperSeq = 0;
+
+  function splitTopLevel(text, sep) {
+    var out = [];
+    var cur = '';
+    var depth = 0;
+    var inStr = false;
+    var quote = '';
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (inStr) {
+        cur += ch;
+        if (ch === '\\') { cur += text.charAt(++i); continue; }
+        if (ch === quote) inStr = false;
+        continue;
+      }
+      if (ch === '"' || ch === "'") { inStr = true; quote = ch; cur += ch; continue; }
+      if (ch === '(' || ch === '[' || ch === '{') depth++;
+      if (ch === ')' || ch === ']' || ch === '}') depth--;
+      if (ch === sep && depth === 0) { out.push(cur); cur = ''; continue; }
+      cur += ch;
+    }
+    out.push(cur);
+    return out;
+  }
+
+  function matchingPair(code, open, openCh, closeCh) {
+    var depth = 0;
+    var inStr = false;
+    var quote = '';
+    var lineComment = false;
+    var blockComment = false;
+    for (var i = open; i < code.length; i++) {
+      var ch = code.charAt(i);
+      var next = code.charAt(i + 1);
+      if (lineComment) { if (ch === '\n') lineComment = false; continue; }
+      if (blockComment) { if (ch === '*' && next === '/') { blockComment = false; i++; } continue; }
+      if (inStr) {
+        if (ch === '\\') { i++; continue; }
+        if (ch === quote) inStr = false;
+        continue;
+      }
+      if (ch === '/' && next === '/') { lineComment = true; i++; continue; }
+      if (ch === '/' && next === '*') { blockComment = true; i++; continue; }
+      if (ch === '"' || ch === "'") { inStr = true; quote = ch; continue; }
+      if (ch === openCh) depth++;
+      else if (ch === closeCh) {
+        depth--;
+        if (depth === 0) return i;
+      }
+    }
+    return -1;
+  }
+
+  function findMainRange(code) {
+    var re = /\bint\s+main\s*\([^)]*\)\s*\{/g;
+    var m = re.exec(code);
+    if (!m) return null;
+    var start = m.index + m[0].length - 1;
+    var depth = 0;
+    var inStr = false;
+    var inChar = false;
+    var inLine = false;
+    var inBlock = false;
+    for (var i = start; i < code.length; i++) {
+      var ch = code.charAt(i);
+      var next = code.charAt(i + 1);
+      if (inLine) { if (ch === '\n') inLine = false; continue; }
+      if (inBlock) { if (ch === '*' && next === '/') { inBlock = false; i++; } continue; }
+      if (inStr) {
+        if (ch === '\\') i++;
+        else if (ch === '"') inStr = false;
+        continue;
+      }
+      if (inChar) {
+        if (ch === '\\') i++;
+        else if (ch === "'") inChar = false;
+        continue;
+      }
+      if (ch === '/' && next === '/') { inLine = true; i++; continue; }
+      if (ch === '/' && next === '*') { inBlock = true; i++; continue; }
+      if (ch === '"') { inStr = true; continue; }
+      if (ch === "'") { inChar = true; continue; }
+      if (ch === '{') depth++;
+      else if (ch === '}') {
+        depth--;
+        if (depth === 0) return { open: start, close: i };
+      }
+    }
+    return null;
+  }
+
+  function transformRefCalls(code, name, count, refIdx) {
+    var re = new RegExp('\\b' + name + '\\s*\\(', 'g');
+    var positions = [];
+    var m;
+    while ((m = re.exec(code))) positions.push(m.index);
+    for (var k = positions.length - 1; k >= 0; k--) {
+      var start = positions[k];
+      var before = code.slice(Math.max(0, start - 24), start);
+      if (/(?:void|int|double|float|char|bool|long|short|unsigned)\s+$/.test(before)) continue;
+      var open = code.indexOf('(', start);
+      var close = matchingPair(code, open, '(', ')');
+      if (close < 0) continue;
+      var args = splitTopLevel(code.slice(open + 1, close), ',');
+      if (args.length !== count) continue;
+      var changed = false;
+      for (var i = 0; i < refIdx.length; i++) {
+        var idx = refIdx[i];
+        var arg = args[idx].trim();
+        if (!arg) continue;
+        if (arg.charAt(0) === '&' || arg.charAt(0) === '*' || arg.slice(0, 2) === '(*') continue;
+        args[idx] = ' &' + arg;
+        changed = true;
+      }
+      if (!changed) continue;
+      code = code.slice(0, open + 1) + args.join(',').replace(/^\s+/, '') + code.slice(close);
+    }
+    return code;
+  }
+
+  function transformReferences(code) {
+    var types = '(?:void|int|double|float|char|bool|long|short|unsigned)';
+    var re = new RegExp('\\b(' + types + ')\\s+([A-Za-z_]\\w*)\\s*\\(([^()]*)\\)\\s*\\{', 'g');
+    var funcs = [];
+    var m;
+    while ((m = re.exec(code))) {
+      if (m[3].indexOf('&') < 0) continue;
+      var parts = splitTopLevel(m[3], ',');
+      var refIdx = [];
+      var names = [];
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i].indexOf('&') >= 0) {
+          refIdx.push(i);
+          names.push(parts[i].replace(/^.*?&\s*/, '').trim());
+        }
+      }
+      if (!names.length) continue;
+      var open = m.index + m[0].length - 1;
+      var close = matchingPair(code, open, '{', '}');
+      if (close < 0) continue;
+      funcs.push({ start: m.index, open: open, close: close, name: m[2], parts: parts, refIdx: refIdx, names: names });
+    }
+    for (var k = funcs.length - 1; k >= 0; k--) {
+      var f = funcs[k];
+      var newParams = [];
+      for (var p = 0; p < f.parts.length; p++) {
+        newParams.push(f.parts[p].indexOf('&') >= 0 ? f.parts[p].replace(/\s*&\s*/, ' *') : f.parts[p]);
+      }
+      var body = code.slice(f.open + 1, f.close);
+      for (var n = 0; n < f.names.length; n++) {
+        body = body.replace(new RegExp('\\b' + f.names[n] + '\\b', 'g'), '(*' + f.names[n] + ')');
+      }
+      var rebuilt = code.slice(0, f.open + 1) + body + code.slice(f.close);
+      var oldSig = rebuilt.slice(f.start, f.open + 1);
+      var newSig = oldSig.replace(/\([^()]*\)/, '(' + newParams.join(',').replace(/^\s+/, '') + ')');
+      rebuilt = rebuilt.slice(0, f.start) + newSig + rebuilt.slice(f.open + 1);
+      code = rebuilt;
+    }
+    for (var q = 0; q < funcs.length; q++) {
+      code = transformRefCalls(code, funcs[q].name, funcs[q].parts.length, funcs[q].refIdx);
+    }
+    code = code.replace(new RegExp('\\b' + types + '\\s+[A-Za-z_]\\w*\\s*\\([^()]*&[^()]*\\)\\s*;', 'g'),
+      function (sig) { return sig.replace(/&/g, '*'); });
+    return code;
+  }
+
+  function transformLocalRefs(code) {
+    var types = '(?:int|double|float|char|bool|long|short|unsigned)';
+    var re = new RegExp('\\b(' + types + ')\\s*&\\s*([A-Za-z_]\\w*)\\s*=\\s*([^;]+);', 'g');
+    var matches = [];
+    var m;
+    while ((m = re.exec(code))) {
+      matches.push({ start: m.index, end: m.index + m[0].length, type: m[1], name: m[2], expr: m[3].trim() });
+    }
+    for (var k = matches.length - 1; k >= 0; k--) {
+      var it = matches[k];
+      var depth = 0;
+      var open = -1;
+      for (var i = it.start - 1; i >= 0; i--) {
+        var ch = code.charAt(i);
+        if (ch === '}') depth++;
+        else if (ch === '{') {
+          if (depth === 0) { open = i; break; }
+          depth--;
+        }
+      }
+      if (open < 0) continue;
+      var close = matchingPair(code, open, '{', '}');
+      if (close < 0) continue;
+      var tail = code.slice(it.end, close);
+      tail = tail.replace(new RegExp('\\b' + it.name + '\\b', 'g'), '(*' + it.name + ')');
+      var addr = it.expr.charAt(0) === '&' ? it.expr : '&(' + it.expr + ')';
+      var decl = it.type + ' *' + it.name + ' = ' + addr + ';';
+      code = code.slice(0, it.start) + decl + tail + code.slice(close);
+    }
+    return code;
+  }
+
+  function transformRangeFor(code) {
+    var typePat = '([A-Za-z_]\\w*(?:\\s*\\*)?)';
+    var varPat = '([A-Za-z_]\\w*)';
+    var contPat = '([A-Za-z_]\\w*(?:\\s*\\[[^\\]]*\\])?)';
+    function makeHeader(container) {
+      var idx = '__ri' + (++helperSeq);
+      var base = container.replace(/\s*\[.*\]$/, '');
+      var limit = stringVarNames.indexOf(base) >= 0
+        ? '(int)strlen(' + base + ')'
+        : '(int)(sizeof(' + base + ')/sizeof(' + base + '[0]))';
+      return { idx: idx, head: 'for (int ' + idx + ' = 0; ' + idx + ' < ' + limit + '; ' + idx + '++) {' };
+    }
+    var braced = new RegExp('for\\s*\\(\\s*(?:const\\s+)?' + typePat + '\\s+' + varPat + '\\s*:\\s*' + contPat + '\\s*\\)\\s*\\{', 'g');
+    code = code.replace(braced, function (m, type, varName, container) {
+      var h = makeHeader(container);
+      return h.head + ' ' + type + ' ' + varName + ' = ' + container + '[' + h.idx + '];';
+    });
+    var single = new RegExp('for\\s*\\(\\s*(?:const\\s+)?' + typePat + '\\s+' + varPat + '\\s*:\\s*' + contPat + '\\s*\\)\\s*([^{}][^;{}]*;)', 'g');
+    code = code.replace(single, function (m, type, varName, container, body) {
+      var h = makeHeader(container);
+      return h.head + ' ' + type + ' ' + varName + ' = ' + container + '[' + h.idx + ']; ' + body + ' }';
+    });
+    return code;
+  }
+
+  function transformStringConcat(code) {
+    var names = [];
+    stringVarNames.forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
+    if (!names.length) return { code: code, used: false };
+    var lit = '"(?:[^"\\\\]|\\\\.)*"';
+    var chr = "'(?:[^'\\\\]|\\\\.)*'";
+    var op = '(?:\\b(?:' + names.join('|') + ')\\b|' + lit + '|' + chr + ')';
+    var re = new RegExp('(' + op + '(?:\\s*\\+\\s*' + op + ')+)', 'g');
+    var used = false;
+    var c = code.replace(re, function (m) {
+      var parts = splitTopLevel(m, '+').map(function (s) { return s.trim(); });
+      var hasVar = false;
+      for (var i = 0; i < parts.length; i++) {
+        if (names.indexOf(parts[i]) >= 0) { hasVar = true; break; }
+      }
+      if (!hasVar) return m;
+      used = true;
+      var acc = parts[0];
+      for (var j = 1; j < parts.length; j++) acc = '__cppad_cat(' + acc + ', ' + parts[j] + ')';
+      return acc;
+    });
+    return { code: c, used: used };
+  }
+
+  function compatString(code) {
+    stringVarNames = [];
+    var c = code.replace(/^[ \t]*#[ \t]*include[ \t]*<string>[ \t]*$/gmi, '');
+    var prefix = '(^|[;{}]\\s*|\\n\\s*)';
+    c = c.replace(new RegExp(prefix + 'string\\s+([A-Za-z_]\\w*)\\s*=\\s*("(?:[^"\\\\]|\\\\.)*")\\s*;', 'g'),
+      function (m, p, name, lit) { stringVarNames.push(name); return p + 'char ' + name + '[256] = ' + lit + ';'; });
+    c = c.replace(new RegExp(prefix + 'string\\s+([A-Za-z_]\\w*)\\s*\\(\\s*("(?:[^"\\\\]|\\\\.)*")\\s*\\)\\s*;', 'g'),
+      function (m, p, name, lit) { stringVarNames.push(name); return p + 'char ' + name + '[256] = ' + lit + ';'; });
+    c = c.replace(new RegExp(prefix + 'string\\s+([A-Za-z_]\\w*)\\s*\\[\\s*(\\d+)\\s*\\]\\s*;', 'g'),
+      function (m, p, name, n) { stringVarNames.push(name); return p + 'char ' + name + '[' + n + '][256];'; });
+    c = c.replace(new RegExp(prefix + 'string\\s+([A-Za-z_]\\w*(?:\\s*,\\s*[A-Za-z_]\\w*)*)\\s*;', 'g'),
+      function (m, p, names) {
+        var list = names.split(',').map(function (s) {
+          stringVarNames.push(s.trim());
+          return s.trim() + '[256]';
+        }).join(', ');
+        return p + 'char ' + list + ';';
+      });
+    c = c.replace(new RegExp(prefix + 'string\\s+([A-Za-z_]\\w*)\\s*=\\s*([^;]+);', 'g'),
+      function (m, p, name, expr) {
+        stringVarNames.push(name);
+        return p + 'char ' + name + '[256] = ""; strcpy(' + name + ', ' + expr.trim() + ');';
+      });
+    return c;
+  }
+
+  function transformGetline(code) {
+    code = code.replace(/\bgetline\s*\(\s*cin\s*,\s*([A-Za-z_]\w*)\s*,\s*([^)]+)\)/g,
+      'cin.getline($1, 256, $2)');
+    code = code.replace(/\bgetline\s*\(\s*cin\s*,\s*([A-Za-z_]\w*)\s*\)/g,
+      'cin.getline($1, 256)');
+    return code;
+  }
+
+  function transformStringOps(code) {
+    var names = [];
+    stringVarNames.forEach(function (n) {
+      if (names.indexOf(n) < 0) names.push(n);
+    });
+    if (!names.length) return code;
+    var c = code;
+    names.forEach(function (n) {
+      c = c.replace(new RegExp('\\b' + n + '\\.length\\s*\\(\\s*\\)', 'g'), '(int)strlen(' + n + ')');
+      c = c.replace(new RegExp('\\b' + n + '\\.size\\s*\\(\\s*\\)', 'g'), '(int)strlen(' + n + ')');
+      c = c.replace(new RegExp('\\b' + n + '\\.empty\\s*\\(\\s*\\)', 'g'), '(strlen(' + n + ')==0)');
+      c = c.replace(new RegExp('\\b' + n + '\\.c_str\\s*\\(\\s*\\)', 'g'), n);
+    });
+    var nameAlt = names.join('|');
+    var lit = '"(?:[^"\\\\]|\\\\.)*"';
+    var operand = '(?:' + lit + '|(?:' + nameAlt + '))';
+    names.forEach(function (n) {
+      c = c.replace(new RegExp('\\b' + n + '\\s*(==|!=|<=|>=|<|>)\\s*(' + operand + ')', 'g'),
+        function (m, op, other) { return 'strcmp(' + n + ', ' + other + ') ' + op + ' 0'; });
+      c = c.replace(new RegExp('(' + operand + ')\\s*(==|!=|<=|>=|<|>)\\s*\\b' + n + '\\b', 'g'),
+        function (m, other, op) { return 'strcmp(' + other + ', ' + n + ') ' + op + ' 0'; });
+      c = c.replace(new RegExp('\\b' + n + '\\s*=\\s*(' + operand + ')\\s*;', 'g'),
+        function (m, val) { return 'strcpy(' + n + ', ' + val + ');'; });
+      c = c.replace(new RegExp('\\b' + n + '\\s*\\+=\\s*(' + operand + ')\\s*;', 'g'),
+        function (m, val) { return 'strcat(' + n + ', ' + val + ');'; });
+      c = c.replace(new RegExp('\\b' + n + '\\s*=\\s*([^;]+);', 'g'),
+        function (m, expr) { return 'strcpy(' + n + ', ' + expr.trim() + ');'; });
+      c = c.replace(new RegExp('\\b' + n + '\\s*\\+=\\s*([^;]*\\+[^;]*);', 'g'),
+        function (m, expr) { return 'strcat(' + n + ', ' + expr.trim() + ');'; });
+      c = c.replace(new RegExp('\\b' + n + '\\s*\\+=\\s*([^;]+);', 'g'), function (m, expr) {
+        var tmp = '__strtmp' + (++helperSeq);
+        return '{ char ' + tmp + '[2]; ' + tmp + '[0] = (char)(' + expr.trim() + '); ' + tmp + '[1] = 0; strcat(' + n + ', ' + tmp + '); }';
+      });
+    });
+    if (!/#[ \t]*include[ \t]*<cstring>/.test(c)) c = '#include <cstring>\n' + c;
+    return c;
+  }
+
+  function padArrayInit(code) {
+    return code.replace(/\b(int|double|float|char|bool|long)\s+([A-Za-z_]\w*)\s*\[\s*(\d+)\s*\]\s*=\s*\{([^{}]*)\}\s*;/g,
+      function (m, type, name, size, list) {
+        if (!list.trim()) return m;
+        var items = splitTopLevel(list, ',').map(function (s) { return s.trim(); }).filter(function (s) { return s; });
+        var total = parseInt(size, 10);
+        if (!items.length || items.length >= total) return m;
+        var zero = (type === 'double' || type === 'float') ? '0.0' : '0';
+        while (items.length < total) items.push(zero);
+        return type + ' ' + name + '[' + size + '] = {' + items.join(', ') + '};';
+      });
+  }
+
+  function initGlobals(code) {
+    code = code.replace(/^(int|double|float|char|bool|long)\s+([A-Za-z_]\w*)\s*\[\s*(\d+)\s*\]\s*;/gm,
+      function (m, type, name, size) { return type + ' ' + name + '[' + size + '] = {0};'; });
+    code = code.replace(/^(int|double|float|char|bool|long)\s+([A-Za-z_]\w*)\s*;/gm,
+      function (m, type, name) {
+        var zero = (type === 'double' || type === 'float') ? '0.0' : (type === 'bool' ? 'false' : '0');
+        return type + ' ' + name + ' = ' + zero + ';';
+      });
+    return code;
+  }
+
+  function transformStringExtras(code) {
+    var need = { find: false, sub: false, erase: false, tostr: false, stoi: false };
+    code = code.replace(/\bstring\s*::\s*npos\b/g, '-1');
+    var names = [];
+    stringVarNames.forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
+    names.forEach(function (n) {
+      code = code.replace(new RegExp('\\b' + n + '\\.find\\s*\\(([^()]*)\\)', 'g'), function (m, args) {
+        need.find = true;
+        var parts = splitTopLevel(args, ',');
+        var isChar = /^\s*'/.test(parts[0] || '');
+        return '__cppad_find' + (parts.length + 1) + (isChar ? 'c' : '') + '(' + n + ', ' + args + ')';
+      });
+      code = code.replace(new RegExp('\\b' + n + '\\.substr\\s*\\(([^()]*)\\)', 'g'), function (m, args) {
+        need.sub = true;
+        var parts = splitTopLevel(args, ',');
+        return '__cppad_substr' + (parts.length + 1) + '(' + n + ', ' + args + ')';
+      });
+      code = code.replace(new RegExp('\\b' + n + '\\.erase\\s*\\(([^()]*)\\)\\s*;', 'g'), function (m, args) {
+        need.erase = true;
+        var parts = splitTopLevel(args, ',');
+        return '__cppad_erase' + (parts.length + 1) + '(' + n + ', ' + args + ');';
+      });
+    });
+    if (/\bto_string\s*\(/.test(code)) {
+      code = code.replace(/\bto_string\s*\(/g, '__cppad_to_string(');
+      need.tostr = true;
+    }
+    if (/\bstoi\s*\(/.test(code)) {
+      code = code.replace(/\bstoi\s*\(/g, 'atoi(');
+      need.stoi = true;
+    }
+    return { code: code, need: need };
+  }
+
+  function transformMalloc(code) {
+    var pool = 0;
+    code = code.replace(/\b(int|double|float|char|long)\s*\*\s*([A-Za-z_]\w*)\s*=\s*\(\s*\1\s*\*\s*\)\s*malloc\s*\([^;]*\)\s*;/g,
+      function (m, type, name) {
+        pool++;
+        return type + ' __mpool' + pool + '[10000]; ' + type + ' *' + name + ' = __mpool' + pool + ';';
+      });
+    code = code.replace(/\bfree\s*\(\s*[A-Za-z_]\w*\s*\)\s*;/g, ';');
+    return code;
+  }
+
+  function transformQsort(code) {
+    var cmpRe = /\bint\s+([A-Za-z_]\w*)\s*\(\s*const\s+void\s*\*\s*([A-Za-z_]\w*)\s*,\s*const\s+void\s*\*\s*([A-Za-z_]\w*)\s*\)\s*\{/g;
+    var cmps = [];
+    var m;
+    while ((m = cmpRe.exec(code))) {
+      var open = m.index + m[0].length - 1;
+      var close = matchingPair(code, open, '{', '}');
+      if (close < 0) continue;
+      var body = code.slice(open + 1, close);
+      body = body.replace(new RegExp('\\*\\s*\\(\\s*int\\s*\\*\\s*\\)\\s*' + m[2] + '\\b', 'g'), '*' + m[2]);
+      body = body.replace(new RegExp('\\*\\s*\\(\\s*int\\s*\\*\\s*\\)\\s*' + m[3] + '\\b', 'g'), '*' + m[3]);
+      cmps.push({ start: m.index, open: open, close: close, name: m[1], a: m[2], b: m[3], body: body });
+    }
+    for (var k = cmps.length - 1; k >= 0; k--) {
+      var c = cmps[k];
+      var sig = 'int ' + c.name + '(int* ' + c.a + ', int* ' + c.b + ') {';
+      var rebuilt = code.slice(0, c.start) + sig + c.body + code.slice(c.close);
+      code = rebuilt;
+    }
+    var names = cmps.map(function (x) { return x.name; });
+    code = code.replace(/\bqsort\s*\(\s*([A-Za-z_]\w*)\s*,\s*([^,]+)\s*,\s*sizeof\s*\(\s*int\s*\)\s*,\s*([A-Za-z_]\w*)\s*\)\s*;/g,
+      function (m, arr, n, cmp) {
+        if (names.indexOf(cmp) < 0) return m;
+        var qn = '__qn' + (++helperSeq), qi = '__qi' + (++helperSeq), qj = '__qj' + (++helperSeq), qt = '__qt' + (++helperSeq);
+        return '{ int ' + qn + '=(' + n.trim() + '); for(int ' + qi + '=0;' + qi + '<' + qn + '-1;' + qi + '++) ' +
+          'for(int ' + qj + '=0;' + qj + '<' + qn + '-1-' + qi + ';' + qj + '++) ' +
+          'if(' + cmp + '(&' + arr + '[' + qj + '+1],&' + arr + '[' + qj + '])<0){int ' + qt + '=' + arr + '[' + qj + '];' +
+          arr + '[' + qj + ']=' + arr + '[' + qj + '+1];' + arr + '[' + qj + '+1]=' + qt + ';} }';
+      });
+    return code;
+  }
+
+  function addRuntimeHelpers(code, need) {
+    var parts = [];
+    var any = need.cat || need.find || need.sub || need.erase || need.tostr;
+    if (any) {
+      parts.push('char __cppad_buf[6][256]; int __cppad_idx = 0; char __cppad_sbuf[6][256]; int __cppad_si = 0;');
+    }
+    if (need.cat) {
+      parts.push('char* __cppad_cat(char* a,char* b){int i=__cppad_idx;__cppad_idx=(__cppad_idx+1)%6;strcpy(__cppad_buf[i],a);strcat(__cppad_buf[i],b);return __cppad_buf[i];}');
+      parts.push('char* __cppad_cat(char* a,char b){int i=__cppad_idx;__cppad_idx=(__cppad_idx+1)%6;char t[2];t[0]=b;t[1]=0;strcpy(__cppad_buf[i],a);strcat(__cppad_buf[i],t);return __cppad_buf[i];}');
+    }
+    if (need.find) {
+      parts.push('int __cppad_find2(char* s,char* sub){int n=strlen(s),m=strlen(sub);for(int i=0;i+m<=n;i++){int ok=1;for(int j=0;j<m;j++)if(s[i+j]!=sub[j]){ok=0;break;}if(ok)return i;}return -1;}');
+      parts.push('int __cppad_find2c(char* s,char c){for(int i=0;s[i]!=0;i++)if(s[i]==c)return i;return -1;}');
+      parts.push('int __cppad_find3(char* s,char* sub,int st){int n=strlen(s),m=strlen(sub);if(st<0)st=0;for(int i=st;i+m<=n;i++){int ok=1;for(int j=0;j<m;j++)if(s[i+j]!=sub[j]){ok=0;break;}if(ok)return i;}return -1;}');
+      parts.push('int __cppad_find3c(char* s,char c,int st){if(st<0)st=0;for(int i=st;s[i]!=0;i++)if(s[i]==c)return i;return -1;}');
+    }
+    if (need.sub) {
+      parts.push('char* __cppad_substr3(char* s,int st,int len){int i=__cppad_si;__cppad_si=(__cppad_si+1)%6;char* b=__cppad_sbuf[i];int n=strlen(s);if(st<0)st=0;if(st>n)st=n;if(len<0)len=0;if(len>n-st)len=n-st;for(int k=0;k<len;k++)b[k]=s[st+k];b[len]=0;return b;}');
+      parts.push('char* __cppad_substr2(char* s,int st){int i=__cppad_si;__cppad_si=(__cppad_si+1)%6;char* b=__cppad_sbuf[i];int n=strlen(s);if(st<0)st=0;if(st>n)st=n;int len=n-st;for(int k=0;k<len;k++)b[k]=s[st+k];b[len]=0;return b;}');
+    }
+    if (need.erase) {
+      parts.push('void __cppad_erase3(char* s,int pos,int len){int n=strlen(s);if(pos<0)pos=0;if(pos>=n||len<=0)return;if(len>n-pos)len=n-pos;for(int i=pos;i+len<=n;i++)s[i]=s[i+len];}');
+      parts.push('void __cppad_erase2(char* s,int pos){int n=strlen(s);if(pos<0)pos=0;if(pos>=n)return;s[pos]=0;}');
+    }
+    if (need.tostr) {
+      parts.push("char* __cppad_to_string(int v){int i=__cppad_si;__cppad_si=(__cppad_si+1)%6;char* b=__cppad_sbuf[i];int p=0;if(v==0){b[0]='0';b[1]=0;return b;}if(v<0){b[p++]='-';v=-v;}char t[12];int n=0;while(v>0){t[n++]='0'+v%10;v/=10;}for(int k=n-1;k>=0;k--)b[p++]=t[k];b[p]=0;return b;}");
+    }
+    if (!parts.length) return code;
+    var helper = parts.join(' ');
+    if (!/#[ \t]*include[ \t]*<cstring>/.test(code)) helper = '#include <cstring>\n' + helper;
+    if (need.stoi && !/#[ \t]*include[ \t]*<cstdlib>/.test(code)) helper = '#include <cstdlib>\n' + helper;
+    var idx = code.lastIndexOf('#include');
+    if (idx < 0) return helper + code;
+    var lineEnd = code.indexOf('\n', idx);
+    if (lineEnd < 0) return code + '\n' + helper;
+    return code.slice(0, lineEnd + 1) + helper + code.slice(lineEnd + 1);
+  }
+
+  function addHelperMacros(code) {
+    var head = '';
+    if (/\bM_PI\b/.test(code) && !/#\s*define\s+M_PI\b/.test(code)) head += '#define M_PI (3.14159265358979323846)\n';
+    if (/\bM_E\b/.test(code) && !/#\s*define\s+M_E\b/.test(code)) head += '#define M_E (2.71828182845904523536)\n';
+    if (/\bM_SQRT2\b/.test(code) && !/#\s*define\s+M_SQRT2\b/.test(code)) head += '#define M_SQRT2 (1.41421356237309504880)\n';
+    if (/\bM_LN2\b/.test(code) && !/#\s*define\s+M_LN2\b/.test(code)) head += '#define M_LN2 (0.69314718055994530942)\n';
+    if (/\bmin\s*\(/.test(code) && !/#\s*define\s+min\b/.test(code)) head += '#define min(a,b) ((a)<(b)?(a):(b))\n';
+    if (/\bmax\s*\(/.test(code) && !/#\s*define\s+max\b/.test(code)) head += '#define max(a,b) ((a)>(b)?(a):(b))\n';
+    if (/\babs\s*\(/.test(code) && !/#\s*define\s+abs\b/.test(code)) head += '#define abs(x) ((x)<0?-(x):(x))\n';
+    return head ? head + code : code;
+  }
+
+  // 预处理会让代码行号整体位移（bits/stdc++.h 展开成 5 行、插入 helper 等），
+  // 报错行号要按 main 的行差回退到学生看到的行
+  function computeLineOffset(orig, prep) {
+    var a = orig.split('\n');
+    var b = prep.split('\n');
+    var oi = -1;
+    var pi = -1;
+    for (var i = 0; i < a.length; i++) { if (/\bmain\s*\(/.test(a[i])) { oi = i; break; } }
+    for (var j = 0; j < b.length; j++) { if (/\bmain\s*\(/.test(b[j])) { pi = j; break; } }
+    if (oi < 0 || pi < 0) return 0;
+    return Math.max(0, pi - oi);
+  }
+
   function prepare(code) {
     var n = normalizeSymbols(code.replace(/\r\n/g, '\n'));
     var c = n.code;
     c = c.replace(/#[ \t]*include[ \t]*<bits\/stdc\+\+\.h>/g,
       '#include <iostream>\n#include <cstdio>\n#include <cstring>\n#include <cmath>\n#include <cstdlib>');
+    c = c.replace(/^[ \t]*#[ \t]*include[ \t]*<(conio|windows)\.h>[ \t]*$/gmi, '');
     c = c.replace(/\bstd\s*::\s*/g, '');
+    c = transformLocalRefs(c);
+    c = transformReferences(c);
+    c = compatString(c);
+    c = transformGetline(c);
+    c = transformRangeFor(c);
+    c = transformStringOps(c);
+    var extras = transformStringExtras(c);
+    c = extras.code;
+    var concat = transformStringConcat(c);
+    c = concat.code;
+    extras.need.cat = concat.used;
+    c = transformMalloc(c);
+    c = transformQsort(c);
+    c = addRuntimeHelpers(c, extras.need);
+    c = padArrayInit(c);
+    c = c.replace(/\bsystem\s*\([^;]*\)\s*;/g, ';');
+    c = initGlobals(c);
+    c = addHelperMacros(c);
     c = c.replace(/\bvoid\s+main\s*\(/g, 'int main(');
-    return { code: c, fixed: n.fixed };
+    c = c.replace(/\bsystem\s*\(\s*"pause"\s*\)\s*;/gi, ';');
+    c = c.replace(/\b(getch|getche)\s*\(\s*\)\s*;/g, ';');
+    var range = findMainRange(c);
+    if (range) c = c.slice(0, range.close) + '\n    return 0;\n' + c.slice(range.close);
+    return { code: c, fixed: n.fixed, lineOffset: computeLineOffset(n.code, c) };
   }
 
   function norm(s) {
@@ -1353,14 +1864,41 @@
       .replace(/\n+$/, '');
   }
 
-  function friendlyError(msg) {
+  // 预处理插入的行（bits/stdc++.h 展开、helper 函数）会让行号整体下移，报错时回退成学生看到的行号
+  function shiftLines(msg, off) {
+    if (!off) return msg;
+    var s = String(msg).replace(/(\bline\s+)(\d+)/gi, function (m, p, n) {
+      var v = parseInt(n, 10) - off;
+      return p + (v < 1 ? 1 : v);
+    });
+    s = s.replace(/^(\s*)(\d+):(\d+)/, function (m, ws, l, c) {
+      var v = parseInt(l, 10) - off;
+      return ws + (v < 1 ? 1 : v) + ':' + c;
+    });
+    return s;
+  }
+
+  function friendlyError(msg, lineOffset) {
+    msg = shiftLines(msg, lineOffset || 0);
     var m = /Parsing Failure[\s\S]*?line (\d+) \(column (\d+)\)/i.exec(msg);
-    if (m) return '语法错误：第 ' + m[1] + ' 行第 ' + m[2] + ' 列附近，检查括号、分号是否配对。';
+    if (m) {
+      return '语法错误：第 ' + m[1] + ' 行第 ' + m[2] + ' 列附近。常见原因：\n' +
+        '1. 上一行末尾漏了分号 ;\n' +
+        '2. 中文输入法打出的全角符号\n' +
+        '3. 中文变量名 / 函数名\n' +
+        '4. 括号、大括号没配对';
+    }
     if (/Time limit exceeded/i.test(msg)) return '运行超时：可能是死循环，检查循环条件。';
     var lib = /cannot find library:\s*(\w+)/i.exec(msg);
     if (lib) return '离线运行器没有 <' + lib[1] + '> 这个库，只用 iostream 和基础语法试试。';
     if (/variable (cout|cin|endl|cerr) does not exist/i.test(msg)) {
       return '找不到 cout / cin：开头需要 #include <iostream> 和 using namespace std;';
+    }
+    if (/type struct .* is not defined/i.test(msg)) {
+      return '离线运行器不支持结构体（struct），可以改用几个平行数组（如 int a[100]）来存。';
+    }
+    if (/only a class can have members/i.test(msg)) {
+      return '这个 string 方法暂不支持。\n目前支持：length/size/empty/find/substr/erase、比较、赋值、+=、+ 拼接、下标。';
     }
     var undef = /variable (\w+) does not exist/i.exec(msg);
     if (undef) return '变量 ' + undef[1] + ' 没定义：检查拼写，或者先声明再用。';
@@ -1470,7 +2008,7 @@
       var bad = -1, kind = 'wrong', errText = '', gotText = '';
       for (var i = 0; i < r.results.length; i++) {
         var it = r.results[i];
-        if (!it.ok) { bad = i; kind = 'error'; errText = friendlyError(it.error || ''); gotText = it.out || ''; break; }
+        if (!it.ok) { bad = i; kind = 'error'; errText = friendlyError(it.error || '', prep.lineOffset); gotText = it.out || ''; break; }
         if (norm(it.out) !== norm(cases[i].out)) { bad = i; kind = 'wrong'; gotText = it.out || ''; break; }
       }
 
