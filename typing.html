@@ -314,9 +314,9 @@
   <!-- 选题 -->
   <section class="view show" id="viewPick">
     <h1>代码闯关</h1>
-    <p class="sub">按题目要求写完整程序，写完自动运行判对错，改到通过为止</p>
+    <p class="sub">题目按第 01 ~ 08 次上机题整理，写完整程序后自动运行判对错，改到通过为止</p>
     <div class="pick-sum">
-      <div><b id="sumPass">0/12</b><span>已通过</span></div>
+      <div><b id="sumPass">0/23</b><span>已通过</span></div>
       <div><b id="sumBest">—</b><span>最快一题</span></div>
       <div><b id="sumTry">0</b><span>完成次数</span></div>
     </div>
@@ -423,82 +423,159 @@
   'use strict';
 
   /* ================= 题库 =================
-     每题：描述 + 样例（可见）+ 隐藏用例，全部用页面内置的离线运行器实测过 */
+     按课程上机题（第 01 ~ 08 次）重建：每题写明任务和输出格式，样例可见，
+     隐藏用例与样例一起用页面内置的离线运行器实测过 */
   var BANK = [
     {
-      id: 'q01', level: 1, title: '两数之和',
-      desc: '读入两个整数 a 和 b，输出它们的和。',
-      samples: [{ in: '3 5\n', out: '8\n' }],
-      tests: [{ in: '100 -7\n', out: '93\n' }, { in: '-5 -6\n', out: '-11\n' }]
+      id: 's01', lesson: 1, level: 1, title: '摄氏转华氏',
+      desc: '读入一个摄氏温度 c（整数），按公式 f = c × 9 / 5 + 32 转成华氏温度，保留 1 位小数输出。',
+      samples: [{ in: '10\n', out: '50.0\n' }],
+      tests: [{ in: '-37\n', out: '-34.6\n' }, { in: '0\n', out: '32.0\n' }, { in: '100\n', out: '212.0\n' }]
     },
     {
-      id: 'q02', level: 1, title: '求最大值',
-      desc: '第一行是一个整数 n（1 ≤ n ≤ 100），第二行是 n 个整数。输出其中最大的一个。',
-      samples: [{ in: '5\n3 9 2 7 5\n', out: '9\n' }],
-      tests: [{ in: '3\n-4 -9 -2\n', out: '-2\n' }, { in: '1\n42\n', out: '42\n' }]
+      id: 's02', lesson: 1, level: 1, title: '字符的 ASCII 值',
+      desc: '读入一个字符，输出这个字符本身和它的 ASCII 值，中间用一个空格隔开。',
+      samples: [{ in: 'a\n', out: 'a 97\n' }],
+      tests: [{ in: 'Z\n', out: 'Z 90\n' }, { in: '0\n', out: '0 48\n' }]
     },
     {
-      id: 'q03', level: 1, title: '1 到 n 求和',
-      desc: '读入整数 n（1 ≤ n ≤ 1000），输出 1 + 2 + ... + n 的结果。',
-      samples: [{ in: '10\n', out: '55\n' }],
-      tests: [{ in: '1\n', out: '1\n' }, { in: '1000\n', out: '500500\n' }]
+      id: 's03', lesson: 1, level: 1, title: '字母前驱后继',
+      desc: '读入一个小写字母，输出它的前驱字母和后继字母，中间用一个空格隔开。a 的前驱是 z，z 的后继是 a。',
+      samples: [{ in: 'c\n', out: 'b d\n' }],
+      tests: [{ in: 'a\n', out: 'z b\n' }, { in: 'z\n', out: 'y a\n' }]
     },
     {
-      id: 'q04', level: 2, title: '判断素数',
-      desc: '读入整数 n（n ≥ 2）。如果 n 是素数输出 yes，否则输出 no。',
-      samples: [{ in: '7\n', out: 'yes\n' }],
-      tests: [{ in: '9\n', out: 'no\n' }, { in: '2\n', out: 'yes\n' }, { in: '97\n', out: 'yes\n' }]
+      id: 's04', lesson: 2, level: 1, title: '9 和 11 的公倍数',
+      desc: '输出 1000 以内所有能同时被 9 和 11 整除的整数。每行输出 5 个数，数之间用一个空格隔开，行末不要多余空格。',
+      samples: [{ in: '', out: '99 198 297 396 495\n594 693 792 891 990\n' }],
+      tests: []
     },
     {
-      id: 'q05', level: 2, title: '求阶乘',
-      desc: '读入整数 n（1 ≤ n ≤ 12），输出 n 的阶乘 n!。',
-      samples: [{ in: '5\n', out: '120\n' }],
-      tests: [{ in: '1\n', out: '1\n' }, { in: '12\n', out: '479001600\n' }]
+      id: 's05', lesson: 2, level: 1, title: '猴子吃桃',
+      desc: '猴子第 1 天吃掉现有桃子的一半多一个，以后每天都吃前一天剩下的一半多一个，到第 10 天吃之前只剩 1 个桃子。输出猴子一共摘了多少个桃子。',
+      samples: [{ in: '', out: '1534\n' }],
+      tests: []
     },
     {
-      id: 'q06', level: 2, title: '各位数字之和',
-      desc: '读入一个正整数 n，输出它每一位数字相加的结果。',
-      samples: [{ in: '1234\n', out: '10\n' }],
-      tests: [{ in: '9\n', out: '9\n' }, { in: '1000\n', out: '1\n' }]
+      id: 's06', lesson: 2, level: 2, title: '非 0 数列统计',
+      desc: '从键盘输入一组非 0 整数，以 0 作为结束标志（0 不参与统计）。输出平均值（保留 2 位小数）、正数个数、负数个数，用空格隔开。',
+      samples: [{ in: '1 -2 3 45 78 9 -32 0\n', out: '14.57 5 2\n' }],
+      tests: [{ in: '1 2 3 0\n', out: '2.00 3 0\n' }, { in: '1 -2 3 0\n', out: '0.67 2 1\n' },
+        { in: '-5 0\n', out: '-5.00 0 1\n' }]
     },
     {
-      id: 'q07', level: 2, title: '输出偶数',
-      desc: '读入整数 n。按从小到大的顺序输出 1 到 n 之间所有的偶数，两个数之间用一个空格隔开，行末不要多余空格；如果没有偶数，什么也不输出。',
-      samples: [{ in: '10\n', out: '2 4 6 8 10\n' }],
-      tests: [{ in: '5\n', out: '2 4\n' }, { in: '1\n', out: '' }]
+      id: 's07', lesson: 2, level: 2, title: '星形菱形',
+      desc: '读入整数 n（1 ≤ n ≤ 9），用 * 输出一个菱形：共 2n−1 行，上半部分第 i 行先输出 n−i 个空格，再输出 2i−1 个星号，行末不要多余空格。',
+      samples: [{ in: '2\n', out: ' *\n***\n *\n' }],
+      tests: [{ in: '1\n', out: '*\n' }, { in: '4\n', out: '   *\n  ***\n *****\n*******\n *****\n  ***\n   *\n' }]
     },
     {
-      id: 'q08', level: 2, title: '倒序输出',
-      desc: '第一行是整数 n（1 ≤ n ≤ 100），第二行是 n 个整数。按相反的顺序输出这 n 个数，用空格隔开。',
-      samples: [{ in: '4\n1 2 3 4\n', out: '4 3 2 1\n' }],
-      tests: [{ in: '1\n7\n', out: '7\n' }, { in: '5\n-1 0 3 -2 8\n', out: '8 -2 3 0 -1\n' }]
+      id: 's08', lesson: 3, level: 2, title: '四个数排序',
+      desc: '读入任意 4 个整数，按从小到大的次序输出，用空格隔开。',
+      samples: [{ in: '4 3 2 1\n', out: '1 2 3 4\n' }],
+      tests: [{ in: '1 2 3 4\n', out: '1 2 3 4\n' }, { in: '5 5 1 9\n', out: '1 5 5 9\n' }]
     },
     {
-      id: 'q09', level: 3, title: '从小到大排序',
-      desc: '第一行是整数 n（1 ≤ n ≤ 100），第二行是 n 个整数。把它们从小到大排序后输出，用空格隔开。',
-      samples: [{ in: '5\n5 2 9 1 3\n', out: '1 2 3 5 9\n' }],
-      tests: [{ in: '3\n-1 0 -5\n', out: '-5 -1 0\n' }, { in: '1\n4\n', out: '4\n' }]
+      id: 's09', lesson: 3, level: 2, title: '完数判断',
+      desc: '读入一个正整数 n（n ≥ 2）。如果一个数恰好等于它所有真因子（除自身以外的因子）之和，就叫完数。是完数输出 yes，否则输出 no。',
+      samples: [{ in: '6\n', out: 'yes\n' }],
+      tests: [{ in: '28\n', out: 'yes\n' }, { in: '496\n', out: 'yes\n' }, { in: '12\n', out: 'no\n' }]
     },
     {
-      id: 'q10', level: 3, title: '最大公约数',
-      desc: '读入两个正整数 a 和 b，输出它们的最大公约数。要求用函数实现求公约数的部分。',
-      samples: [{ in: '12 18\n', out: '6\n' }],
-      tests: [{ in: '7 13\n', out: '1\n' }, { in: '100 75\n', out: '25\n' }]
+      id: 's10', lesson: 3, level: 2, title: '分数序列前 n 项和',
+      desc: '数列为 2/1, 3/2, 5/3, 8/5, 13/8, …：每一项的分子是前一项分子与分母之和，分母是前一项的分子。读入整数 n，输出前 n 项之和，保留 4 位小数。注意整数除法要先转成实数。',
+      samples: [{ in: '20\n', out: '32.6603\n' }],
+      tests: [{ in: '1\n', out: '2.0000\n' }, { in: '5\n', out: '8.3917\n' }]
     },
     {
-      id: 'q11', level: 3, title: '每行求和',
-      desc: '第一行是两个整数 n 和 m（1 ≤ n, m ≤ 10）。接下来 n 行，每行 m 个整数。输出每一行元素的和，每行一个结果。',
-      samples: [{ in: '2 3\n1 2 3\n4 5 6\n', out: '6\n15\n' }],
-      tests: [{ in: '1 1\n7\n', out: '7\n' }, { in: '3 2\n1 1\n2 2\n3 3\n', out: '2\n4\n6\n' }]
+      id: 's11', lesson: 4, level: 2, title: '最大公约数与最小公倍数',
+      desc: '读入两个正整数 a 和 b，用辗转相除法求最大公约数，输出最大公约数和最小公倍数，用空格隔开。',
+      samples: [{ in: '12 18\n', out: '6 36\n' }],
+      tests: [{ in: '7 13\n', out: '1 91\n' }, { in: '100 75\n', out: '25 300\n' }]
     },
     {
-      id: 'q12', level: 3, title: '斐波那契数列',
-      desc: '读入整数 n（1 ≤ n ≤ 30），输出斐波那契数列的前 n 项，用空格隔开。数列前两项都是 1。',
-      samples: [{ in: '7\n', out: '1 1 2 3 5 8 13\n' }],
-      tests: [{ in: '1\n', out: '1\n' }, { in: '2\n', out: '1 1\n' },
-        { in: '30\n', out: '1 1 2 3 5 8 13 21 34 55 89 144 233 377 610 987 1597 2584 4181 6765 10946 17711 28657 46368 75025 121393 196418 317811 514229 832040\n' }]
+      id: 's12', lesson: 4, level: 2, title: '互质数对统计',
+      desc: '每行两个正整数 a 和 b，读到一行两个 0（0 0）表示输入结束。统计其中互质（最大公约数为 1）的数对个数并输出。',
+      samples: [{ in: '7 13\n6 8\n0 0\n', out: '1\n' }],
+      tests: [{ in: '3 5\n10 24\n13 15\n36 9\n0 0\n', out: '2\n' }, { in: '2 4\n0 0\n', out: '0\n' }]
+    },
+    {
+      id: 's13', lesson: 5, level: 3, title: '五角星数判断',
+      desc: '五位数的各位数字的五次方之和如果等于它本身，就称为五角星数（如 54748）。读入一个五位数，是五角星数输出 yes，否则输出 no。',
+      samples: [{ in: '54748\n', out: 'yes\n' }],
+      tests: [{ in: '92727\n', out: 'yes\n' }, { in: '93084\n', out: 'yes\n' }, { in: '12345\n', out: 'no\n' }]
+    },
+    {
+      id: 's14', lesson: 5, level: 3, title: '亲和数',
+      desc: '读入两个正整数 a 和 b。如果 a 的所有真因子之和等于 b，且 b 的所有真因子之和等于 a，输出 yes，否则输出 no。',
+      samples: [{ in: '220 284\n', out: 'yes\n' }],
+      tests: [{ in: '1000 2000\n', out: 'no\n' }, { in: '17296 18416\n', out: 'yes\n' }]
+    },
+    {
+      id: 's15', lesson: 5, level: 3, title: '各位数字都是偶数的倍数',
+      desc: '读入一个正整数 n，找一个小于 1000 的倍数 m，要求 m 的每一位数字都是偶数。输出 m、m 是 n 的多少倍、m 的位数，用空格隔开；找不到就输出 none。',
+      samples: [{ in: '41\n', out: '82 2 2\n' }],
+      tests: [{ in: '67\n', out: '268 4 3\n' }, { in: '5\n', out: '20 4 2\n' }, { in: '199\n', out: 'none\n' }]
+    },
+    {
+      id: 's16', lesson: 6, level: 3, title: '十进制转二进制（递归）',
+      desc: '读入一个正整数 n（1 ≤ n ≤ 100000），用递归的方法输出它的二进制形式，不要前导 0。',
+      samples: [{ in: '100\n', out: '1100100\n' }],
+      tests: [{ in: '1\n', out: '1\n' }, { in: '10\n', out: '1010\n' }, { in: '255\n', out: '11111111\n' }]
+    },
+    {
+      id: 's17', lesson: 6, level: 3, title: '从大到小排序',
+      desc: '第一行是整数 n（1 ≤ n ≤ 100），第二行是 n 个整数。用冒泡排序或选择排序把它们从大到小排列后输出，用空格隔开。',
+      samples: [{ in: '5\n5 2 9 1 3\n', out: '9 5 3 2 1\n' }],
+      tests: [{ in: '3\n-1 0 -5\n', out: '0 -1 -5\n' }, { in: '1\n7\n', out: '7\n' }]
+    },
+    {
+      id: 's18', lesson: 7, level: 3, title: '约瑟夫环',
+      desc: 'n 个人围成一圈，编号 1 到 n。从编号 k 的人开始报数，数到 m 的人出列，他的下一个人重新从 1 开始报数，如此重复，直到只剩一个人。读入 n、k、m（1 ≤ k ≤ n），输出最后剩下的人的编号。',
+      samples: [{ in: '5 1 2\n', out: '3\n' }],
+      tests: [{ in: '10 1 3\n', out: '4\n' }, { in: '7 3 4\n', out: '4\n' }]
+    },
+    {
+      id: 's19', lesson: 7, level: 3, title: '矩阵对角线之和与转置',
+      desc: '读入 4×4 矩阵的 16 个整数（按行）。先输出主对角线元素之和，再把矩阵转置后按 4 行输出，同一行数之间用一个空格隔开。',
+      samples: [{ in: '1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16\n', out: '34\n1 5 9 13\n2 6 10 14\n3 7 11 15\n4 8 12 16\n' }],
+      tests: [{ in: '1 0 0 0 0 2 0 0 0 0 3 0 0 0 0 4\n', out: '10\n1 0 0 0\n0 2 0 0\n0 0 3 0\n0 0 0 4\n' }]
+    },
+    {
+      id: 's20', lesson: 7, level: 3, title: '合并两个升序数组',
+      desc: '第一行是两个整数 n1 和 n2；第二行是 n1 个按升序排好的整数；第三行是 n2 个按升序排好的整数。把它们归并成一个升序序列输出，用空格隔开。',
+      samples: [{ in: '6 8\n3 7 9 12 23 45\n2 8 11 14 33 44 61 77\n', out: '2 3 7 8 9 11 12 14 23 33 44 45 61 77\n' }],
+      tests: [{ in: '1 1\n1\n2\n', out: '1 2\n' }, { in: '2 3\n1 5\n2 3 4\n', out: '1 2 3 4 5\n' }]
+    },
+    {
+      id: 's21', lesson: 8, level: 3, title: '最大奇数与最大偶数',
+      desc: '读入 10 个整数，输出其中最大的奇数和最大的偶数，用空格隔开。如果数列里没有奇数，奇数位置输出 none；没有偶数同样输出 none。',
+      samples: [{ in: '12 13 21 34 32 41 24 12 11 7\n', out: '41 34\n' }],
+      tests: [{ in: '2 4 6 8 10 12 14 16 18 20\n', out: 'none 20\n' },
+        { in: '1 3 5 7 9 11 13 15 17 19\n', out: '19 none\n' }]
+    },
+    {
+      id: 's22', lesson: 8, level: 3, title: '峰值个数',
+      desc: '读入 n 和 n 个整数。若 a[i-1] < a[i] 且 a[i] > a[i+1]（正峰值），或 a[i-1] > a[i] 且 a[i] < a[i+1]（负峰值），a[i] 就是一个峰值，1 ≤ i ≤ n−1，首尾两个数不算。输出峰值的个数。',
+      samples: [{ in: '9\n12 13 21 34 32 41 24 12 11\n', out: '3\n' }],
+      tests: [{ in: '9\n11 12 13 14 15 16 17 18 19\n', out: '0\n' },
+        { in: '7\n5 1 9 2 8 0 4\n', out: '5\n' }]
+    },
+    {
+      id: 's23', lesson: 8, level: 3, title: '尊老排序',
+      desc: '第一行读入 10 个病患的年龄，第二行读入一个年龄界限 age。达到或超过 age 的人排在前面，按年龄从大到小；小于 age 的人按原来的挂号顺序排在后面。输出排序后的 10 个年龄，用空格隔开。',
+      samples: [{ in: '74 99 25 72 19 46 49 57 23 31\n50\n', out: '99 74 72 57 25 19 46 49 23 31\n' }],
+      tests: [{ in: '10 20 30 40 50 60 70 80 90 100\n100\n', out: '100 10 20 30 40 50 60 70 80 90\n' },
+        { in: '5 5 5 5 5 5 5 5 5 5\n50\n', out: '5 5 5 5 5 5 5 5 5 5\n' }]
     }
   ];
+
+  // 题库顺序按上机次数排列（第 01 次到第 08 次）
+  function bankSorted() {
+    return BANK.slice().sort(function (a, b) {
+      return a.lesson - b.lesson || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    });
+  }
 
   // 符号条顺序与 App 编辑器完全一致：Tab 起手，后面是敲代码最常按的符号
   var SYMBOLS = [
@@ -626,11 +703,22 @@
     return out;
   }
 
+  // 题库替换过（旧题号 q01…），旧成绩要清掉，免得挂到新题上
+  function pruneStore() {
+    var ids = {}, best = {}, history = [];
+    BANK.forEach(function (q) { ids[q.id] = 1; });
+    Object.keys(D.best || {}).forEach(function (id) { if (ids[id]) best[id] = D.best[id]; });
+    (D.history || []).forEach(function (h) { if (h && ids[h.id]) history.push(h); });
+    D.best = best;
+    D.history = history;
+  }
+
   function loadStore() {
     var local = readLocal();
     var remote = readNative();
     if (!local && !remote) return;
     D = mergeData([local, remote]);
+    pruneStore();
     // 合并结果立刻回写两边，浏览器和 App 的数据保持一致
     saveStore();
   }
@@ -674,7 +762,7 @@
     document.getElementById('sumTry').textContent = runs;
 
     qlistEl.innerHTML = '';
-    BANK.slice().sort(function (a, b) { return a.level - b.level; }).forEach(function (q) {
+    bankSorted().forEach(function (q) {
       var b = bestOf(q.id);
       var btn = document.createElement('button');
       btn.type = 'button';
@@ -682,7 +770,7 @@
       btn.innerHTML =
         '<span class="no">' + q.id + '</span>' +
         '<span class="t">' + escapeHtml(q.title) + ' <span class="stars">' + stars(q.level) + '</span></span>' +
-        '<span class="d">' + escapeHtml(q.desc) + '</span>' +
+        '<span class="d">第 ' + q.lesson + ' 次上机 · ' + escapeHtml(q.desc) + '</span>' +
         '<span class="tag' + (b ? ' on' : '') + '">' + (b ? '✓ ' + fmtClock(b.ms) : '未通过') + '</span>';
       btn.addEventListener('click', function () { startQuiz(q); });
       qlistEl.appendChild(btn);
@@ -700,9 +788,10 @@
     S.resOpen = false;
     codeEl.value = '';
     updateGutter();
-    barTitle.textContent = q.id + ' · ' + q.title;
+    barTitle.textContent = '第 ' + q.lesson + ' 次 · ' + q.title;
     qTitle.textContent = q.title;
-    qMeta.textContent = q.samples.length + ' 个样例 + ' + q.tests.length + ' 个隐藏用例 · ' + stars(q.level);
+    qMeta.textContent = '第 ' + q.lesson + ' 次上机 · 共 ' +
+      (q.samples.length + q.tests.length) + ' 个用例 · ' + stars(q.level);
     descText.textContent = q.desc;
     sampleIn.textContent = q.samples[0].in;
     sampleOut.textContent = q.samples[0].out;
@@ -1147,7 +1236,7 @@
   });
 
   document.getElementById('btnNextQ').addEventListener('click', function () {
-    var list = BANK.slice().sort(function (a, b) { return a.level - b.level; });
+    var list = bankSorted();
     var idx = list.indexOf(S.q);
     var next = null;
     for (var i = 1; i <= list.length; i++) {
