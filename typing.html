@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>打字竞速 · C++</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --bg2: #141920;
+    --panel: #161c24;
+    --card: #1a212a;
+    --line: #232b36;
+    --text: #e6edf3;
+    --dim: #8b98a8;
+    --accent: #4fa8ff;
+    --accent-2: #7cc0ff;
+    --soft: rgba(79, 168, 255, .13);
+    --ok: #6ee7a8;
+    --warn: #ffcb6b;
+    --bad: #ff7b7b;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; width: 100%; overflow-x: hidden; }
+  body {
+    margin: 0; display: flex; flex-direction: column;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    line-height: 1.6; overscroll-behavior: none;
+  }
+
+  /* 顶栏 */
+  .bar {
+    flex: none; display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; background: var(--bg2); border-bottom: 1px solid var(--line);
+  }
+  .bar .back {
+    flex: none; text-decoration: none; font-size: 14px; color: #bfe0ff;
+    background: #1d2531; border: 1px solid #313d4c; border-radius: 9px; padding: 6px 11px;
+  }
+  .bar .name {
+    flex: 1; min-width: 0; font-size: 14px; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .bar .tool {
+    flex: none; font-family: inherit; font-size: 12.5px; font-weight: 600;
+    color: var(--dim); background: #1d2531; border: 1px solid #313d4c;
+    border-radius: 9px; padding: 7px 11px; cursor: pointer;
+  }
+  .bar .tool.on { color: #08121d; background: var(--accent); border-color: var(--accent); }
+
+  main { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; }
+  .view { display: none; flex: 1 1 auto; min-height: 0; min-width: 0; }
+  .view.show { display: flex; flex-direction: column; }
+
+  /* 选择页 */
+  #viewPick { overflow-y: auto; padding: 18px 16px 28px; }
+  #viewPick h1 { margin: 6px 0 6px; font-size: 22px; }
+  #viewPick .sub { margin: 0 0 16px; color: var(--dim); font-size: 13.5px; }
+  .modes { display: grid; gap: 12px; }
+  .mode {
+    text-align: left; font-family: inherit; cursor: pointer; color: var(--text);
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px;
+    align-items: center; transition: border-color .16s, transform .16s;
+  }
+  .mode:active { border-color: #31404f; transform: scale(.995); }
+  .mode-ico {
+    grid-row: span 2; width: 40px; height: 40px; border-radius: 11px;
+    background: var(--soft); color: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font: 700 12px ui-monospace, Consolas, monospace;
+  }
+  .mode-name { font-size: 15px; font-weight: 600; }
+  .mode-desc { font-size: 12.5px; color: var(--dim); }
+  .mode-foot {
+    grid-column: 1 / -1; margin-top: 6px; font-size: 12.5px; font-weight: 600; color: var(--accent);
+  }
+  .pick-hint {
+    margin-top: 16px; padding: 10px 12px; border-radius: 10px;
+    background: var(--soft); border-left: 3px solid var(--accent);
+    font-size: 12.5px; color: var(--dim); line-height: 1.7;
+  }
+
+  /* 倒计时 */
+  #viewCount { align-items: center; justify-content: center; }
+  .count-wrap { text-align: center; padding: 24px; }
+  .count-num {
+    font-size: 92px; font-weight: 800; color: var(--accent); line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .count-num.pop { animation: pop .35s ease-out; }
+  @keyframes pop { from { transform: scale(1.35); opacity: .2; } to { transform: scale(1); opacity: 1; } }
+  .count-tip { color: var(--dim); font-size: 13.5px; margin: 6px 0 18px; }
+  .btn {
+    font-family: inherit; font-size: 14px; font-weight: 600; border: 0; cursor: pointer;
+    border-radius: 9px; padding: 10px 18px;
+  }
+  .btn.main { background: var(--accent); color: #08121d; }
+  .btn.ghost { background: #1d2531; color: #bfe0ff; border: 1px solid #313d4c; }
+
+  /* 打字页 */
+  #viewType { padding: 10px 12px 10px; gap: 8px; }
+  .hud { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .hud-item {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 6px 4px; text-align: center;
+  }
+  .hud-item b {
+    display: block; font-size: 17px; font-weight: 700; line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+  }
+  .hud-item span { font-size: 11px; color: var(--dim); }
+  #hudAcc.warn { color: var(--warn); }
+  #hudAcc.bad { color: var(--bad); }
+  .prog { flex: none; height: 4px; border-radius: 2px; background: #1b232d; overflow: hidden; }
+  .prog i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .18s; }
+
+  .stage { position: relative; flex: 1 1 auto; min-height: 0; }
+  .codeBox {
+    position: absolute; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch;
+    background: #0b0e13; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+  }
+  .code {
+    margin: 0; white-space: pre-wrap; word-break: break-all;
+    font: 13.5px/1.75 ui-monospace, SFMono-Regular, Consolas, "Roboto Mono", monospace;
+    color: #d7e3ef;
+  }
+  .code .c { white-space: pre-wrap; }
+  .code .c.done { color: #4d5866; }
+  .code .c.cur {
+    background: rgba(79, 168, 255, .3); border-bottom: 2px solid var(--accent);
+    color: #ffffff; border-radius: 2px;
+  }
+  .code .c.bad { background: rgba(255, 123, 123, .42); color: #fff; border-radius: 2px; }
+  .code .tok-kw { color: #4fa8ff; }
+  .code .tok-str { color: #6ee7a8; }
+  .code .tok-num { color: #ffcb6b; }
+  .code .tok-com { color: #6b7a8c; font-style: italic; }
+  .code .tok-pre { color: #c792ea; }
+  .typeInput {
+    position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%;
+    border: 0; outline: none; padding: 0; margin: 0;
+    background: transparent; color: transparent; caret-color: transparent;
+    font-size: 16px; opacity: 0;
+    -webkit-user-select: none; user-select: none;
+  }
+  .symbar { flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 0; min-width: 0; }
+  .symbar button {
+    flex: none; min-width: 40px; height: 38px; padding: 0 10px;
+    border-radius: 9px; border: 1px solid #2a3441; background: #1a222c; color: #cfdae6;
+    font: 600 15px ui-monospace, Consolas, monospace;
+  }
+  .symbar button:active { background: #25303d; }
+  .kb-tip { flex: none; margin: 0; font-size: 11.5px; color: var(--dim); text-align: center; }
+  body.noSym .symbar { display: none; }
+
+  /* 结算 */
+  #viewDone { overflow-y: auto; padding: 18px 16px 28px; gap: 14px; }
+  .done-top { display: flex; align-items: center; gap: 14px; }
+  .rank {
+    flex: none; width: 74px; height: 74px; border-radius: 20px;
+    display: flex; align-items: center; justify-content: center;
+    font: 800 36px/1 ui-monospace, Consolas, monospace;
+    background: #1d2531; color: var(--dim); border: 1px solid #313d4c;
+  }
+  .rank.S { background: rgba(255, 203, 107, .16); color: var(--warn); border-color: rgba(255, 203, 107, .45); }
+  .rank.A { background: rgba(110, 231, 168, .14); color: var(--ok); border-color: rgba(110, 231, 168, .4); }
+  .rank.B { background: rgba(79, 168, 255, .14); color: var(--accent); border-color: rgba(79, 168, 255, .4); }
+  .done-title { font-size: 16px; font-weight: 700; }
+  .done-sub { font-size: 12.5px; color: var(--dim); margin-top: 4px; }
+  .new-best { color: var(--warn); font-weight: 700; }
+  .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .stat-cell {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .stat-cell b { display: block; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat-cell span { font-size: 12px; color: var(--dim); }
+  .miss-box {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+  }
+  .miss-box h3 { margin: 0 0 8px; font-size: 13px; color: var(--dim); font-weight: 600; }
+  .miss-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .miss {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #0b0e13; border: 1px solid var(--line); border-radius: 8px;
+    padding: 5px 10px; font: 13px ui-monospace, Consolas, monospace; color: var(--text);
+  }
+  .miss i { color: var(--bad); font-style: normal; }
+  .miss-empty { font-size: 12.5px; color: var(--dim); }
+  .done-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .done-actions .btn { flex: 1 1 40%; min-height: 42px; }
+
+  /* 退出确认 */
+  .mask {
+    position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .62);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .mask.show { display: flex; }
+  .dialog {
+    width: 100%; max-width: 340px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 14px; padding: 18px;
+  }
+  .dialog h3 { margin: 0 0 8px; font-size: 16px; }
+  .dialog p { margin: 0 0 16px; font-size: 13px; color: var(--dim); }
+  .dialog .row { display: flex; gap: 10px; }
+  .dialog .row .btn { flex: 1; }
+  .btn.danger { background: rgba(255, 123, 123, .16); color: #ffb0b0; border: 1px solid rgba(255, 123, 123, .4); }
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <a class="back" id="btnBack" href="index.html">返回</a>
+  <div class="name" id="barTitle">打字竞速</div>
+  <button class="tool on" id="btnSym" type="button">符号条</button>
+</div>
+
+<main>
+  <!-- 选择 -->
+  <section class="view show" id="viewPick">
+    <h1>打字竞速</h1>
+    <p class="sub">照着代码敲，实时统计速度与准确率</p>
+    <div class="modes" id="modes"></div>
+    <p class="pick-hint">
+      打错不会前进，必须打对当前字符；行首缩进自动跳过，行尾不用按回车。<br>
+      建议横屏或竖屏都行，双手托住手机，用拇指敲。
+    </p>
+  </section>
+
+  <!-- 倒计时 -->
+  <section class="view" id="viewCount">
+    <div class="count-wrap">
+      <div class="count-num" id="countNum">3</div>
+      <p class="count-tip" id="countTip">准备好了就直接开始敲</p>
+      <button class="btn ghost" id="btnCancelCount" type="button">取消</button>
+    </div>
+  </section>
+
+  <!-- 打字 -->
+  <section class="view" id="viewType">
+    <div class="hud">
+      <div class="hud-item"><b id="hudCpm">0</b><span>CPM</span></div>
+      <div class="hud-item"><b id="hudAcc">100%</b><span>准确率</span></div>
+      <div class="hud-item"><b id="hudCombo">0</b><span>连击</span></div>
+      <div class="hud-item"><b id="hudProg">0%</b><span>进度</span></div>
+    </div>
+    <div class="prog"><i id="progBar"></i></div>
+    <div class="stage">
+      <div class="codeBox" id="codeBox"><pre class="code" id="code"></pre></div>
+      <input class="typeInput" id="typeInput" type="text" inputmode="text" autocomplete="off"
+             autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+    </div>
+    <div class="symbar" id="symbar"></div>
+    <p class="kb-tip" id="kbTip">点代码区唤起键盘，直接照着敲</p>
+  </section>
+
+  <!-- 结算 -->
+  <section class="view" id="viewDone">
+    <div class="done-top">
+      <div class="rank" id="rank">C</div>
+      <div>
+        <div class="done-title" id="doneTitle">完成</div>
+        <div class="done-sub" id="doneSub"></div>
+      </div>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-cell"><b id="doneCpm">0</b><span>CPM（每分钟正确字符）</span></div>
+      <div class="stat-cell"><b id="doneAcc">0%</b><span>准确率</span></div>
+      <div class="stat-cell"><b id="doneTime">0.0s</b><span>用时</span></div>
+      <div class="stat-cell"><b id="doneCombo">0</b><span>最高连击</span></div>
+    </div>
+    <div class="miss-box">
+      <h3>最常打错的字符</h3>
+      <div class="miss-list" id="missList"></div>
+    </div>
+    <div class="done-actions">
+      <button class="btn main" id="btnAgain" type="button">再来一次</button>
+      <button class="btn ghost" id="btnNext" type="button">换一道</button>
+      <button class="btn ghost" id="btnBackPick" type="button">返回选择</button>
+    </div>
+  </section>
+</main>
+
+<div class="mask" id="leaveMask">
+  <div class="dialog">
+    <h3>放弃本次练习？</h3>
+    <p>本次成绩不保存，已经打到最后就见不到结果了。</p>
+    <div class="row">
+      <button class="btn ghost" id="btnLeaveCancel" type="button">继续打</button>
+      <button class="btn danger" id="btnLeaveOk" type="button">丢弃并退出</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= 题库（纯 ASCII、4 空格缩进、K&R 花括号） ================= */
+  var BANK = [
+    /* --- 关键字：40-80 字符 --- */
+    { id: 'kw-01', mode: 'kw', level: 1, code: 'int a = 0; double b = 1.5; char c = \'x\'; bool ok = true;' },
+    { id: 'kw-02', mode: 'kw', level: 1, code: 'const int N = 100; static int cnt = 0; unsigned int u = 5;' },
+    { id: 'kw-03', mode: 'kw', level: 1, code: 'if (a > 0 && b < 10) { a++; } else { b--; }' },
+    { id: 'kw-04', mode: 'kw', level: 1, code: 'for (int i = 0; i < n; i++) { sum += i; }' },
+    { id: 'kw-05', mode: 'kw', level: 2, code: 'while (cin >> x) { total += x; count++; }' },
+    { id: 'kw-06', mode: 'kw', level: 2, code: 'switch (op) { case 1: break; default: break; }' },
+    { id: 'kw-07', mode: 'kw', level: 2, code: 'struct Point { int x; int y; } origin, tmp;' },
+    { id: 'kw-08', mode: 'kw', level: 2, code: 'void swap(int &a, int &b) { int t = a; a = b; b = t; }' },
+    { id: 'kw-09', mode: 'kw', level: 3, code: '#define MAX(a, b) ((a) > (b) ? (a) : (b))' },
+    { id: 'kw-10', mode: 'kw', level: 3, code: 'using namespace std; typedef long long ll;' },
+
+    /* --- 语句：60-120 字符 --- */
+    { id: 'st-01', mode: 'stmt', level: 1, code: 'int n; cin >> n; for (int i = 0; i < n; i++) { cin >> a[i]; }' },
+    { id: 'st-02', mode: 'stmt', level: 1, code: 'int sum = 0; for (int i = 1; i <= n; i++) { sum += i; } cout << sum;' },
+    { id: 'st-03', mode: 'stmt', level: 1, code: 'while (cin >> x) { if (x % 2 == 0) { even++; } else { odd++; } }' },
+    { id: 'st-04', mode: 'stmt', level: 2, code: 'string s; getline(cin, s); cout << s.size() << " " << s.substr(0, 3);' },
+    { id: 'st-05', mode: 'stmt', level: 2, code: 'int a[5] = {1, 2, 3, 4, 5}; int sum = 0; for (int x : a) sum += x;' },
+    { id: 'st-06', mode: 'stmt', level: 2, code: 'bool ok = true; for (int i = 2; i * i <= n; i++) { if (n % i == 0) ok = false; }' },
+    { id: 'st-07', mode: 'stmt', level: 2, code: 'switch (ch) { case \'A\': grade = 90; break; case \'B\': grade = 80; break; }' },
+    { id: 'st-08', mode: 'stmt', level: 3, code: 'double avg = (double)sum / n; cout << fixed << setprecision(2) << avg;' },
+    { id: 'st-09', mode: 'stmt', level: 3, code: 'char c; cin >> c; if (c >= \'a\' && c <= \'z\') { c = c - 32; } cout << c;' },
+    { id: 'st-10', mode: 'stmt', level: 3, code: 'Node *p = head; while (p != NULL) { cout << p->val << " "; p = p->next; }' },
+
+    /* --- 片段：150-250 字符、不超过 10 行 --- */
+    { id: 'fr-01', mode: 'frag', level: 1, code: [
+      '#include <iostream>',
+      'using namespace std;',
+      'int main() {',
+      '    int a[5] = {1, 2, 3, 4, 5}; int sum = 0;',
+      '    for (int i = 0; i < 5; i++) {',
+      '        sum += a[i];',
+      '    }',
+      '    cout << sum << endl;',
+      '    return 0;',
+      '}'
+    ].join('\n') },
+    { id: 'fr-02', mode: 'frag', level: 1, code: [
+      '#include <iostream>',
+      'using namespace std;',
+      'int main() {',
+      '    int n; cin >> n; bool ok = n > 1;',
+      '    for (int i = 2; i * i <= n; i++) {',
+      '        if (n % i == 0) ok = false;',
+      '    }',
+      '    cout << (ok ? "yes" : "no") << endl;',
+      '    return 0;',
+      '}'
+    ].join('\n') },
+    { id: 'fr-03', mode: 'frag', level: 1, code: [
+      '#include <iostream>',
+      'using namespace std;',
+      'int main() {',
+      '    int n; cin >> n; long long s = 1;',
+      '    for (int i = 2; i <= n; i++) {',
+      '        s *= i;',
+      '    }',
+      '    cout << s << endl;',
+      '    return 0;',
+      '}'
+    ].join('\n') },
+    { id: 'fr-04', mode: 'frag', level: 2, code: [
+      '#include <iostream>',
+      'using namespace std;',
+      'int main() {',
+      '    int a[3] = {3, 1, 2};',
+      '    for (int i = 0; i < 2; i++) {',
+      '        if (a[i] > a[i + 1]) swap(a[i], a[i + 1]);',
+      '    }',
+      '    for (int i = 0; i < 3; i++) cout << a[i] << " ";',
+      '    return 0;',
+      '}'
+    ].join('\n') },
+    { id: 'fr-05', mode: 'frag', level: 2, code: [
+      '#include <iostream>',
+      '#include <string>',
+      'using namespace std;',
+      'int main() {',
+      '    string s; cin >> s;',
+      '    for (int i = s.size() - 1; i >= 0; i--) {',
+      '        cout << s[i];',
+      '    }',
+      '    cout << endl; return 0;',
+      '}'
+    ].join('\n') },
+    { id: 'fr-06', mode: 'frag', level: 2, code: [
+      '#include <iostream>',
+      'using namespace std;',
+      'int main() {',
+      '    int n, sum = 0; cin >> n;',
+      '    while (n > 0) {',
+      '        sum += n % 10; n /= 10;',
+      '    }',
+      '    cout << sum << endl;',
+      '    return 0;',
+      '}'
+    ].join('\n') },
+    { id: 'fr-07', mode: 'frag', level: 2, code: [
+      '#include <iostream>',
+      '#include <string>',
+      'using namespace std;',
+      'int main() {',
+      '    string s = "hello";',
+      '    for (int i = 0; i < s.size(); i++) {',
+      '        cout << s[i] << "-";',
+      '    }',
+      '    cout << endl; return 0;',
+      '}'
+    ].join('\n') },
+    { id: 'fr-08', mode: 'frag', level: 3, code: [
+      '#include <iostream>',
+      'using namespace std;',
+      'struct Point { int x; int y; };',
+      'int main() {',
+      '    Point p = {3, 4};',
+      '    Point q = {1, 2};',
+      '    cout << p.x + q.x << "," << p.y + q.y << endl;',
+      '    return 0;',
+      '}'
+    ].join('\n') },
+    { id: 'fr-09', mode: 'frag', level: 3, code: [
+      '#include <iostream>',
+      'using namespace std;',
+      'int main() {',
+      '    int a[5] = {3, 9, 2, 7, 5}; int maxv = a[0];',
+      '    for (int i = 1; i < 5; i++) {',
+      '        if (a[i] > maxv) maxv = a[i];',
+      '    }',
+      '    cout << maxv << endl;',
+      '    return 0;',
+      '}'
+    ].join('\n') },
+    { id: 'fr-10', mode: 'frag', level: 3, code: [
+      '#include <iostream>',
+      'using namespace std;',
+      'int main() {',
+      '    int n = 3;',
+      '    for (int i = 1; i <= n; i++) {',
+      '        cout << i << " " << i * i << endl;',
+      '    }',
+      '    return 0;',
+      '}'
+    ].join('\n') }
+  ];
+
+  var MODES = [
+    { key: 'kw', name: '关键字', desc: '常用关键字与声明，先热手', ico: 'KW' },
+    { key: 'stmt', name: '语句', desc: '一整行语句，含分号与括号', ico: 'ST' },
+    { key: 'frag', name: '片段', desc: '完整小程序，带缩进和花括号', ico: 'FR' }
+  ];
+
+  var SYMBOLS = ['{', '}', '(', ')', '<', '>', ';', '&', '*', '#', '[', ']',
+    '"', "'", '+', '-', '=', '/', '!', ',', '.', ':', '_', '|', '%', '^', '~', '?'];
+
+  var STORE_KEY = 'cpppad.typing.v1';
+  var D = { best: {}, history: [], settings: { symbar: true, sound: false } };
+
+  /* ================= 元素 ================= */
+  var barTitle = document.getElementById('barTitle');
+  var btnBack = document.getElementById('btnBack');
+  var btnSym = document.getElementById('btnSym');
+  var modesEl = document.getElementById('modes');
+  var countNum = document.getElementById('countNum');
+  var countTip = document.getElementById('countTip');
+  var codeEl = document.getElementById('code');
+  var codeBox = document.getElementById('codeBox');
+  var input = document.getElementById('typeInput');
+  var symbarEl = document.getElementById('symbar');
+  var kbTip = document.getElementById('kbTip');
+  var hudCpm = document.getElementById('hudCpm');
+  var hudAcc = document.getElementById('hudAcc');
+  var hudCombo = document.getElementById('hudCombo');
+  var hudProg = document.getElementById('hudProg');
+  var progBar = document.getElementById('progBar');
+  var leaveMask = document.getElementById('leaveMask');
+
+  /* ================= 状态 ================= */
+  var S = {
+    mode: null, q: null, spans: [],
+    pos: 0, typed: 0, keys: 0, err: 0, combo: 0, maxCombo: 0,
+    wrong: {}, startAt: 0, pausedMs: 0, pauseAt: 0,
+    running: false, counting: false, left: 0, composing: false
+  };
+  var countTimer = null;
+  var hudTimer = null;
+
+  function now() { return Date.now(); }
+
+  function elapsedMs() {
+    if (!S.startAt) return 0;
+    var end = S.pauseAt || now();
+    return Math.max(0, end - S.startAt - S.pausedMs);
+  }
+
+  /* ================= 存储 ================= */
+  function loadStore() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return;
+      var o = JSON.parse(raw);
+      if (!o || typeof o !== 'object') return;
+      if (o.best && typeof o.best === 'object') D.best = o.best;
+      if (o.history instanceof Array) D.history = o.history.slice(0, 20);
+      if (o.settings && typeof o.settings === 'object') {
+        if (typeof o.settings.symbar === 'boolean') D.settings.symbar = o.settings.symbar;
+        if (typeof o.settings.sound === 'boolean') D.settings.sound = o.settings.sound;
+      }
+    } catch (e) {}
+  }
+
+  function saveStore() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(D)); } catch (e) {}
+  }
+
+  /* ================= 视图 ================= */
+  function show(name) {
+    ['viewPick', 'viewCount', 'viewType', 'viewDone'].forEach(function (id) {
+      document.getElementById(id).classList.toggle('show', id === 'view' + name);
+    });
+  }
+
+  /* ================= 选择页 ================= */
+  function renderModes() {
+    modesEl.innerHTML = '';
+    MODES.forEach(function (m) {
+      var list = BANK.filter(function (q) { return q.mode === m.key; });
+      var best = 0;
+      list.forEach(function (q) {
+        var b = D.best[q.id];
+        if (b && b.cpm > best) best = b.cpm;
+      });
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mode';
+      btn.innerHTML =
+        '<span class="mode-ico">' + m.ico + '</span>' +
+        '<span class="mode-name">' + m.name + '</span>' +
+        '<span class="mode-desc">' + m.desc + '</span>' +
+        '<span class="mode-foot">' + list.length + ' 题 · 最佳 ' +
+          (best ? best + ' CPM' : '—') + '</span>';
+      btn.addEventListener('click', function () { startMode(m.key); });
+      modesEl.appendChild(btn);
+    });
+  }
+
+  function pickQuestion(mode, avoidId) {
+    var list = BANK.filter(function (q) { return q.mode === mode; })
+      .sort(function (a, b) { return a.level - b.level; });
+    if (list.length > 1 && avoidId) {
+      list = list.filter(function (q) { return q.id !== avoidId; });
+    }
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  function startMode(mode) {
+    S.mode = mode;
+    S.q = pickQuestion(mode, null);
+    startCountdown();
+  }
+
+  /* ================= 倒计时 ================= */
+  function startCountdown() {
+    S.counting = true;
+    S.left = 3;
+    barTitle.textContent = '准备 · ' + modeName(S.mode);
+    countNum.textContent = '3';
+    bump(countNum);
+    countTip.textContent = '准备好就开始敲，第一下按键开始计时';
+    show('Count');
+    clearInterval(countTimer);
+    countTimer = setInterval(function () {
+      S.left--;
+      if (S.left > 0) {
+        countNum.textContent = String(S.left);
+        bump(countNum);
+      } else {
+        clearInterval(countTimer);
+        S.counting = false;
+        enterTyping();
+      }
+    }, 1000);
+  }
+
+  function bump(el) {
+    el.classList.remove('pop');
+    void el.offsetWidth;
+    el.classList.add('pop');
+  }
+
+  function cancelCountdown() {
+    clearInterval(countTimer);
+    S.counting = false;
+    S.q = null;
+    barTitle.textContent = '打字竞速';
+    renderModes();
+    show('Pick');
+  }
+
+  /* ================= 打字 ================= */
+  function modeName(key) {
+    for (var i = 0; i < MODES.length; i++) if (MODES[i].key === key) return MODES[i].name;
+    return '';
+  }
+
+  var KEYWORDS = ('int double char bool void long short float unsigned signed const static if else '
+    + 'for while do switch case default break continue return struct class enum typedef using '
+    + 'namespace include define true false NULL size_t string cin cout endl endl').split(' ');
+
+  function tokenize(code) {
+    var cls = new Array(code.length);
+    var n = code.length, i = 0;
+    function fill(a, b, c) { for (var k = a; k < b && k < n; k++) cls[k] = c; }
+    while (i < n) {
+      var ch = code.charAt(i);
+      var next = code.charAt(i + 1);
+      if (ch === '/' && next === '/') {
+        var e1 = code.indexOf('\n', i); if (e1 < 0) e1 = n;
+        fill(i, e1, 'tok-com'); i = e1; continue;
+      }
+      if (ch === '/' && next === '*') {
+        var e2 = code.indexOf('*/', i + 2); e2 = e2 < 0 ? n : e2 + 2;
+        fill(i, e2, 'tok-com'); i = e2; continue;
+      }
+      if (ch === '"' || ch === "'") {
+        var q = ch, j = i + 1;
+        while (j < n) {
+          if (code.charAt(j) === '\\') { j += 2; continue; }
+          if (code.charAt(j) === q) { j++; break; }
+          if (code.charAt(j) === '\n') break;
+          j++;
+        }
+        fill(i, j, 'tok-str'); i = j; continue;
+      }
+      if (ch === '#' && (i === 0 || code.charAt(i - 1) === '\n')) {
+        var e3 = code.indexOf('\n', i); if (e3 < 0) e3 = n;
+        fill(i, e3, 'tok-pre'); i = e3; continue;
+      }
+      if (ch >= '0' && ch <= '9') {
+        var j2 = i;
+        while (j2 < n && /[0-9a-fA-FxX.]/.test(code.charAt(j2))) j2++;
+        fill(i, j2, 'tok-num'); i = j2; continue;
+      }
+      if (/[A-Za-z_]/.test(ch)) {
+        var j3 = i;
+        while (j3 < n && /[A-Za-z0-9_]/.test(code.charAt(j3))) j3++;
+        if (KEYWORDS.indexOf(code.slice(i, j3)) >= 0) fill(i, j3, 'tok-kw');
+        i = j3; continue;
+      }
+      i++;
+    }
+    return cls;
+  }
+
+  function renderCode() {
+    var code = S.q.code;
+    var cls = tokenize(code);
+    var frag = document.createDocumentFragment();
+    S.spans = new Array(code.length);
+    for (var i = 0; i < code.length; i++) {
+      var sp = document.createElement('span');
+      sp.className = 'c' + (cls[i] ? ' ' + cls[i] : '');
+      sp.textContent = code.charAt(i);
+      frag.appendChild(sp);
+      S.spans[i] = sp;
+    }
+    codeEl.innerHTML = '';
+    codeEl.appendChild(frag);
+  }
+
+  function isIndentPos(code, i) {
+    return code.charAt(i) === ' ' && (i === 0 || code.charAt(i - 1) === '\n');
+  }
+
+  function advanceToTypable() {
+    var code = S.q.code;
+    while (S.pos < code.length) {
+      var c = code.charAt(S.pos);
+      if (c === '\n' || c === '\r') { S.pos++; continue; }
+      if (isIndentPos(code, S.pos)) { S.pos++; continue; }
+      break;
+    }
+  }
+
+  function enterTyping() {
+    S.pos = 0; S.typed = 0; S.keys = 0; S.err = 0; S.combo = 0; S.maxCombo = 0;
+    S.wrong = {}; S.startAt = 0; S.pausedMs = 0; S.pauseAt = 0;
+    S.running = true; S.composing = false;
+    barTitle.textContent = modeName(S.mode) + ' · 打字中';
+    renderCode();
+    advanceToTypable();
+    if (S.spans[S.pos]) S.spans[S.pos].classList.add('cur');
+    updateHud();
+    codeBox.scrollTop = 0;
+    input.value = '';
+    show('Type');
+    try { input.focus({ preventScroll: true }); } catch (e) { try { input.focus(); } catch (e2) {} }
+    clearInterval(hudTimer);
+    hudTimer = setInterval(updateHud, 250);
+  }
+
+  function updateHud() {
+    var ms = elapsedMs();
+    var cpm = ms > 400 ? Math.round(S.typed / (ms / 60000)) : 0;
+    var acc = S.keys ? Math.round(S.typed / S.keys * 100) : 100;
+    hudCpm.textContent = cpm;
+    hudAcc.textContent = acc + '%';
+    hudAcc.classList.toggle('warn', acc < 95 && acc >= 90);
+    hudAcc.classList.toggle('bad', acc < 90);
+    hudCombo.textContent = S.combo;
+    var total = S.q ? S.q.code.length : 1;
+    var pct = Math.min(100, Math.round(S.pos / total * 100));
+    hudProg.textContent = pct + '%';
+    progBar.style.width = pct + '%';
+  }
+
+  function flashBad(i) {
+    var sp = S.spans[i];
+    if (!sp) return;
+    sp.classList.add('bad');
+    setTimeout(function () { sp.classList.remove('bad'); }, 240);
+  }
+
+  function scrollToCurrent() {
+    var sp = S.spans[S.pos];
+    if (!sp) return;
+    var r = sp.getBoundingClientRect();
+    var w = codeBox.getBoundingClientRect();
+    if (r.bottom > w.bottom - 10) codeBox.scrollTop += (r.bottom - w.bottom) + 34;
+    else if (r.top < w.top + 10) codeBox.scrollTop -= (w.top - r.top) + 34;
+  }
+
+  function typeChar(ch) {
+    if (!S.running) return;
+    var code = S.q.code;
+    advanceToTypable();
+    if (S.pos >= code.length) { finish(); return; }
+    if (!S.startAt) S.startAt = now();
+    S.keys++;
+    if (ch === code.charAt(S.pos)) {
+      S.typed++;
+      S.combo++;
+      if (S.combo > S.maxCombo) S.maxCombo = S.combo;
+      var sp = S.spans[S.pos];
+      sp.classList.add('done');
+      sp.classList.remove('cur', 'bad');
+      S.pos++;
+      advanceToTypable();
+      if (S.pos >= code.length) { updateHud(); finish(); return; }
+      S.spans[S.pos].classList.add('cur');
+      scrollToCurrent();
+    } else {
+      S.err++;
+      S.combo = 0;
+      var exp = code.charAt(S.pos);
+      S.wrong[exp] = (S.wrong[exp] || 0) + 1;
+      flashBad(S.pos);
+    }
+    updateHud();
+  }
+
+  function onInputEvent() {
+    if (S.composing) { input.value = ''; return; }
+    var v = input.value;
+    input.value = '';
+    if (!S.running || !v) return;
+    for (var i = 0; i < v.length; i++) {
+      var ch = v.charAt(i);
+      if (ch === '\n' || ch === '\r' || ch === '\t') continue;
+      typeChar(ch);
+      if (!S.running) break;
+    }
+  }
+
+  /* ================= 结算 ================= */
+  function rankOf(acc, cpm) {
+    if (acc >= 98 && cpm >= 240) return 'S';
+    if (acc >= 95 && cpm >= 180) return 'A';
+    if (cpm >= 120) return 'B';
+    return 'C';
+  }
+
+  function finish() {
+    if (!S.running) return;
+    S.running = false;
+    clearInterval(hudTimer);
+    if (S.spans[S.pos]) S.spans[S.pos].classList.remove('cur');
+    var ms = elapsedMs();
+    var cpm = ms > 0 ? Math.round(S.typed / (ms / 60000)) : 0;
+    var acc = S.keys ? Math.round(S.typed / S.keys * 100) : 100;
+    var rank = rankOf(acc, cpm);
+
+    var prev = D.best[S.q.id] || null;
+    var isBest = !prev || cpm > prev.cpm;
+    var rec = { id: S.q.id, mode: S.q.mode, cpm: cpm, acc: acc, ms: ms, at: Date.now() };
+    if (isBest) D.best[S.q.id] = rec;
+    D.history.unshift(rec);
+    D.history = D.history.slice(0, 20);
+    saveStore();
+
+    document.getElementById('rank').className = 'rank ' + rank;
+    document.getElementById('rank').textContent = rank;
+    document.getElementById('doneTitle').textContent =
+      rank === 'S' ? '手速惊人' : rank === 'A' ? '很稳' : rank === 'B' ? '还行，再快一点' : '先把准度练上去';
+    var sub = document.getElementById('doneSub');
+    if (isBest) {
+      sub.innerHTML = '<span class="new-best">新纪录</span> · ' + S.q.id;
+    } else {
+      var diff = prev.cpm - cpm;
+      sub.textContent = '最佳 ' + prev.cpm + ' CPM · 差 ' + diff + ' CPM · ' + S.q.id;
+    }
+    document.getElementById('doneCpm').textContent = cpm;
+    document.getElementById('doneAcc').textContent = acc + '%';
+    document.getElementById('doneTime').textContent = (ms / 1000).toFixed(1) + 's';
+    document.getElementById('doneCombo').textContent = S.maxCombo;
+
+    var list = Object.keys(S.wrong).map(function (k) { return { ch: k, n: S.wrong[k] }; })
+      .sort(function (a, b) { return b.n - a.n; }).slice(0, 3);
+    var box = document.getElementById('missList');
+    box.innerHTML = '';
+    if (!list.length) {
+      box.innerHTML = '<span class="miss-empty">一个都没打错，保持住</span>';
+    } else {
+      list.forEach(function (it) {
+        var d = document.createElement('span');
+        d.className = 'miss';
+        d.innerHTML = '<b>' + escapeHtml(it.ch === ' ' ? '空格' : it.ch) + '</b><i>&times;' + it.n + '</i>';
+        box.appendChild(d);
+      });
+    }
+    barTitle.textContent = '结算 · ' + modeName(S.mode);
+    show('Done');
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  /* ================= 退出与暂停 ================= */
+  function isBusy() { return S.running || S.counting; }
+
+  btnBack.addEventListener('click', function (e) {
+    if (!isBusy()) return;              // 正常返回
+    e.preventDefault();
+    leaveMask.classList.add('show');
+  });
+
+  document.getElementById('btnLeaveCancel').addEventListener('click', function () {
+    leaveMask.classList.remove('show');
+    if (S.running) { try { input.focus({ preventScroll: true }); } catch (e) {} }
+  });
+
+  document.getElementById('btnLeaveOk').addEventListener('click', function () {
+    leaveMask.classList.remove('show');
+    clearInterval(countTimer);
+    clearInterval(hudTimer);
+    S.running = false;
+    S.counting = false;
+    S.q = null;
+    barTitle.textContent = '打字竞速';
+    renderModes();
+    show('Pick');
+    window.location.href = 'index.html';
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      if (S.running && !S.pauseAt) S.pauseAt = now();
+      if (S.counting) {
+        clearInterval(countTimer);
+        countTip.textContent = '刚才切到后台了，回来重新倒计时';
+      }
+    } else {
+      if (S.running && S.pauseAt) {
+        S.pausedMs += now() - S.pauseAt;
+        S.pauseAt = 0;
+      }
+      if (S.counting) {
+        S.left = 3;
+        countNum.textContent = '3';
+        bump(countNum);
+        countTip.textContent = '重新开始，准备好就敲';
+        countTimer = setInterval(function () {
+          S.left--;
+          if (S.left > 0) {
+            countNum.textContent = String(S.left);
+            bump(countNum);
+          } else {
+            clearInterval(countTimer);
+            S.counting = false;
+            enterTyping();
+          }
+        }, 1000);
+      }
+    }
+  });
+
+  /* ================= 输入 ================= */
+  input.addEventListener('input', onInputEvent);
+  input.addEventListener('compositionstart', function () { S.composing = true; input.value = ''; });
+  input.addEventListener('compositionend', function () { S.composing = false; input.value = ''; });
+  input.addEventListener('paste', function (e) { e.preventDefault(); });
+  input.addEventListener('cut', function (e) { e.preventDefault(); });
+  input.addEventListener('copy', function (e) { e.preventDefault(); });
+  input.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') e.preventDefault();
+  });
+  document.addEventListener('contextmenu', function (e) {
+    if (S.running) e.preventDefault();
+  });
+
+  codeBox.addEventListener('click', function () {
+    if (!S.running) return;
+    try { input.focus({ preventScroll: true }); } catch (e) {}
+  });
+
+  /* ================= 符号条 ================= */
+  SYMBOLS.forEach(function (ch) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = ch;
+    b.addEventListener('pointerdown', function (e) {
+      e.preventDefault();             // 别抢走输入框焦点，键盘不会收起
+      if (!S.running) return;
+      try { input.focus({ preventScroll: true }); } catch (err) {}
+      typeChar(ch);
+    });
+    symbarEl.appendChild(b);
+  });
+
+  function applySymbar() {
+    document.body.classList.toggle('noSym', !D.settings.symbar);
+    btnSym.classList.toggle('on', !!D.settings.symbar);
+  }
+
+  btnSym.addEventListener('click', function () {
+    D.settings.symbar = !D.settings.symbar;
+    applySymbar();
+    saveStore();
+  });
+
+  /* ================= 结算按钮 ================= */
+  document.getElementById('btnAgain').addEventListener('click', function () {
+    startCountdown();
+  });
+  document.getElementById('btnNext').addEventListener('click', function () {
+    var oldId = S.q ? S.q.id : null;
+    S.q = pickQuestion(S.mode, oldId);
+    startCountdown();
+  });
+  document.getElementById('btnBackPick').addEventListener('click', function () {
+    S.q = null;
+    barTitle.textContent = '打字竞速';
+    renderModes();
+    show('Pick');
+  });
+  document.getElementById('btnCancelCount').addEventListener('click', cancelCountdown);
+
+  /* ================= 启动 ================= */
+  loadStore();
+  applySymbar();
+  renderModes();
+  show('Pick');
+})();
+</script>
+</body>
+</html>
