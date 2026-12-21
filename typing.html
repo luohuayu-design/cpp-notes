@@ -1362,8 +1362,19 @@
     if (/variable (cout|cin|endl|cerr) does not exist/i.test(msg)) {
       return '找不到 cout / cin：开头需要 #include <iostream> 和 using namespace std;';
     }
+    var undef = /variable (\w+) does not exist/i.exec(msg);
+    if (undef) return '变量 ' + undef[1] + ' 没定义：检查拼写，或者先声明再用。';
+    var typeUndef = /type (\w+) is not defined/i.exec(msg);
+    if (typeUndef) {
+      return '离线运行器不支持 ' + typeUndef[1] + ' 类型，改用 int / double / 字符数组再试。';
+    }
+    if (/you must return a value/i.test(msg)) return '这个函数缺 return：函数末尾要写 return 语句。';
+    if (/overflow of Infinity|divide by zero|division by zero/i.test(msg)) {
+      return '除以 0 了：检查除数和取模的数字。';
+    }
     if (/index out of bound/i.test(msg)) return '数组下标越界，检查数组大小和循环范围。';
     if (/uninitialized pointer/i.test(msg)) return '用了未初始化的指针，先让它指向一个变量。';
+    if (/<position unavailable>/i.test(msg)) return '运行器中断了：检查函数返回值和数组范围。';
     var one = String(msg).split('\n')[0];
     return one.length > 120 ? one.slice(0, 120) + '…' : one;
   }

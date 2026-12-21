@@ -29,8 +29,17 @@ self.onmessage = function (e) {
         maxTimeout: timeout
       });
     } catch (err) {
-      res.ok = false;
-      res.error = String(err && err.message ? err.message : err);
+      var msg = String(err && err.message ? err.message : err);
+      // C++ 里 main 不写 return 0 也算正常结束（自动返回 0）。
+      // 运行器会拿这条报错，但它是 main 的隐式返回，不是学生的错：
+      // 这种报错没有行号（<position unavailable>），带行号的是真的漏了 return。
+      if (/you must return a value/i.test(msg) && !/^\s*\d+:\d+/.test(msg)) {
+        res.ok = true;
+        res.error = '';
+      } else {
+        res.ok = false;
+        res.error = msg;
+      }
     }
     res.out = out.join('');
     self.postMessage(res);
