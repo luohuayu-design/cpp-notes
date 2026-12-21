@@ -148,6 +148,7 @@
 
   /* 编辑器 */
   .editor {
+    position: relative;
     flex: 1 1 auto; min-height: 110px; display: flex; overflow: hidden;
     background: #0b0e13; border: 1px solid var(--line); border-radius: 10px;
   }
@@ -228,12 +229,48 @@
     background: none; border: 0; padding: 2px 0; cursor: pointer;
   }
 
+  /* 运行过程：判题时盖在编辑器上的终端，输入会自动一个字一个字打出来 */
+  .runview {
+    position: absolute; inset: 0; z-index: 6; display: none;
+    flex-direction: column; background: #090c11;
+    border: 1px solid #1f2833; border-radius: 9px; overflow: hidden;
+  }
+  .runview.show { display: flex; animation: rvIn .18s ease-out; }
+  @keyframes rvIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+  .rv-head {
+    flex: none; display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px; background: #0d1117; border-bottom: 1px solid #1b222c;
+    font-size: 11.5px; color: var(--dim);
+  }
+  .rv-head b { color: var(--accent); font-weight: 600; font-size: 12px; }
+  .rv-head .rv-tag { font-family: ui-monospace, Consolas, monospace; color: #6f7f92; }
+  .rv-head .rv-skip { margin-left: auto; font-size: 10.5px; color: #46525f; }
+  .rv-body {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 10px 16px;
+    font: 12px/1.75 ui-monospace, SFMono-Regular, Consolas, monospace; color: #d7e3ef;
+  }
+  .rv-body::-webkit-scrollbar { width: 0; height: 0; }
+  .rv-row { white-space: pre-wrap; word-break: break-all; }
+  .rv-p { color: #5c6773; margin-right: 6px; }
+  .rv-out { color: #d7e3ef; }
+  .rv-in .rv-typed { color: var(--ok); }
+  .rv-sys { color: #7f8ea0; }
+  .rv-ok { color: var(--ok); }
+  .rv-bad { color: var(--bad); }
+  .rv-caret {
+    display: inline-block; width: 6px; height: 12px; margin-left: 2px;
+    vertical-align: -1px; background: var(--ok); animation: rvBlink .85s steps(1) infinite;
+  }
+  @keyframes rvBlink { 50% { opacity: 0; } }
+
   /* 底部：符号条 + 结束按钮 */
   .foot { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; }
   .symbar {
     flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px;
     overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; padding: 2px 0;
   }
+  /* 判题时符号条先禁掉，免得在运行过程盖着的时候往看不见的代码里插符号 */
+  .symbar.busy { opacity: .4; pointer-events: none; }
   .symbar button {
     flex: none; min-width: 38px; height: 34px; padding: 0 10px; border-radius: 9px;
     border: 1px solid #2a3441; background: #1a222c; color: #cfdae6;
@@ -390,6 +427,14 @@
         <pre class="hl" id="hl" aria-hidden="true"></pre>
         <textarea id="code" wrap="off" spellcheck="false" autocapitalize="off" autocorrect="off"
                   autocomplete="off" placeholder="在这里写代码，从 #include 开始"></textarea>
+      </div>
+      <div class="runview" id="runview">
+        <div class="rv-head">
+          <b>运行过程</b>
+          <span class="rv-tag" id="rvTag"></span>
+          <span class="rv-skip">点一下跳过</span>
+        </div>
+        <div class="rv-body" id="rvBody"></div>
       </div>
     </div>
 
@@ -1963,12 +2008,169 @@
     return one.length > 120 ? one.slice(0, 120) + '…' : one;
   }
 
+  /* ================= 运行过程：把判题时的输入/输出回放出来 =================
+     输入是判题线程自动喂给程序的，这里像打字一样一个字一个字敲出来；
+     输出跟着程序真正打印的节奏往外冒，能看清程序是怎么跑的。 */
+  var rvEl = document.getElementById('runview');
+  var rvBody = document.getElementById('rvBody');
+  var rvTag = document.getElementById('rvTag');
+  var RV = {
+    q: [], playing: false, fast: false, ended: false, finishing: false,
+    cases: [], curOut: null, t0: 0, resolve: null
+  };
+
+  function rvBegin(cases) {
+    RV.cases = cases || [];
+    RV.q = [];
+    RV.playing = false;
+    RV.fast = false;
+    RV.ended = false;
+    RV.finishing = false;
+    RV.curOut = null;
+    RV.t0 = now();
+    rvBody.innerHTML = '';
+    rvTag.textContent = '共 ' + RV.cases.length + ' 个用例';
+    rvEl.classList.add('show');
+    rvPush({ kind: 'sys', text: '▶ 开始运行，输入由运行器自动提供给程序' });
+    return new Promise(function (res) { RV.resolve = res; });
+  }
+
+  function rvPush(ev) {
+    RV.q.push(ev);
+    rvPump();
+  }
+
+  function rvEnd() {
+    RV.ended = true;
+    rvPump();
+  }
+
+  function rvScroll() {
+    rvBody.scrollTop = rvBody.scrollHeight;
+  }
+
+  function rvRow(cls, html) {
+    var d = document.createElement('div');
+    d.className = 'rv-row' + (cls ? ' ' + cls : '');
+    if (html) d.innerHTML = html;
+    rvBody.appendChild(d);
+    rvScroll();
+    return d;
+  }
+
+  function rvPump() {
+    if (RV.playing) return;
+    // 动画播太久就快进，别让学生干等
+    if (!RV.fast && now() - RV.t0 > 1800) RV.fast = true;
+    if (!RV.q.length) {
+      if (RV.ended) rvFinish();
+      return;
+    }
+    RV.playing = true;
+    rvPlay(RV.q.shift(), function () {
+      RV.playing = false;
+      rvPump();
+    });
+  }
+
+  function rvFinish() {
+    if (RV.finishing) return;
+    RV.finishing = true;
+    var done = RV.resolve;
+    RV.resolve = null;
+    setTimeout(function () {
+      rvEl.classList.remove('show');
+      RV.finishing = false;
+      if (done) done();
+    }, RV.fast ? 0 : 300);
+  }
+
+  function rvPlay(ev, next) {
+    if (ev.kind === 'sys') {
+      rvRow('rv-sys', escapeHtml(ev.text));
+      next();
+      return;
+    }
+    if (ev.kind === 'ask') {
+      var n = (ev.index | 0) + 1;
+      rvTag.textContent = '用例 ' + n + '/' + RV.cases.length;
+      RV.curOut = null;
+      var text = String(ev.text || '').replace(/\r\n/g, '\n').replace(/\n+$/, '');
+      if (!text) {
+        rvRow('rv-in', '<span class="rv-p">输入</span><span class="rv-typed">（这一组没有输入）</span>');
+        next();
+        return;
+      }
+      var shown = text.replace(/\n/g, ' ⏎ ');
+      var row = rvRow('rv-in', '<span class="rv-p">输入</span><span class="rv-typed"></span><span class="rv-caret"></span>');
+      var typed = row.querySelector('.rv-typed');
+      var caret = row.querySelector('.rv-caret');
+      var finishTyping = function () {
+        typed.textContent = shown;
+        if (caret && caret.parentNode) caret.parentNode.removeChild(caret);
+        caret = null;
+        rvScroll();
+        next();
+      };
+      if (RV.fast) { finishTyping(); return; }
+      var per = Math.min(26, Math.max(6, Math.round(420 / shown.length)));
+      var k = 0;
+      var timer = setInterval(function () {
+        if (RV.fast) { clearInterval(timer); finishTyping(); return; }
+        k++;
+        typed.textContent = shown.slice(0, k);
+        rvScroll();
+        if (k >= shown.length) { clearInterval(timer); finishTyping(); }
+      }, per);
+      return;
+    }
+    if (ev.kind === 'out') {
+      if (!RV.curOut) {
+        RV.curOut = rvRow('rv-out', '<span class="rv-p">输出</span><span class="rv-txt"></span>');
+      }
+      RV.curOut.querySelector('.rv-txt').textContent += String(ev.text || '');
+      rvScroll();
+      next();
+      return;
+    }
+    if (ev.kind === 'case') {
+      var m = ev.msg || {};
+      var idx = m.index | 0;
+      var label = '用例 ' + (idx + 1);
+      var cls = 'rv-ok';
+      var line;
+      if (!m.ok) {
+        cls = 'rv-bad';
+        line = '✗ ' + label + ' 运行出错';
+      } else if (norm(m.out || '') === norm((RV.cases[idx] && RV.cases[idx].out) || '')) {
+        line = '✓ ' + label + ' 通过';
+      } else {
+        cls = 'rv-bad';
+        line = '✗ ' + label + ' 输出不一致';
+      }
+      rvRow(cls, escapeHtml(line));
+      RV.curOut = null;
+      if (RV.fast) { next(); return; }
+      setTimeout(next, 130);
+      return;
+    }
+    next();
+  }
+
+  // 点一下终端就快进到结果
+  rvEl.addEventListener('click', function () {
+    RV.fast = true;
+    rvPump();
+  });
+
   function judge(code, cases) {
     return new Promise(function (resolve) {
       var worker;
       try {
         worker = new Worker('typing-worker.js');
       } catch (e) {
+        rvPush({ kind: 'sys', text: '这个浏览器不支持后台线程，没法运行代码' });
+        rvEnd();
         resolve({ fatal: '这个浏览器不支持后台线程，没法运行代码' });
         return;
       }
@@ -1979,6 +2181,8 @@
         if (done) return;
         done = true;
         try { worker.terminate(); } catch (e) {}
+        rvPush({ kind: 'sys', text: '⏱ 运行超时，已停止' });
+        rvEnd();
         resolve({ timeout: true, results: results });
       }, budget);
 
@@ -1987,6 +2191,8 @@
         done = true;
         clearTimeout(watchdog);
         try { worker.terminate(); } catch (e) {}
+        rvPush({ kind: 'sys', text: '判题线程启动失败，刷新页面再试' });
+        rvEnd();
         resolve({ fatal: '判题线程启动失败，刷新页面再试' });
       };
 
@@ -1999,13 +2205,19 @@
             cases: cases.map(function (c) { return { in: c.in }; }),
             timeout: 3000
           });
+        } else if (m.type === 'ask') {
+          rvPush({ kind: 'ask', index: m.index | 0, text: m.text || '' });
+        } else if (m.type === 'out') {
+          rvPush({ kind: 'out', index: m.index | 0, text: m.text || '' });
         } else if (m.type === 'case') {
           results.push(m);
+          rvPush({ kind: 'case', msg: m });
         } else if (m.type === 'done') {
           if (done) return;
           done = true;
           clearTimeout(watchdog);
           try { worker.terminate(); } catch (e) {}
+          rvEnd();
           resolve({ results: results });
         }
       };
@@ -2029,15 +2241,21 @@
     S.busy = true;
     btnSubmit.disabled = true;
     btnSubmit.textContent = '判定中…';
-    setResult('pending', '运行判定中，稍等…', '');
+    symbarEl.classList.add('busy');
+    setResult('pending', '运行判定中，看上面的运行过程…', '');
     updateHud();
 
     var cases = S.q.samples.concat(S.q.tests);
     var prep = prepare(code);
+    var playback = rvBegin(cases);
     judge(prep.code, cases).then(function (r) {
+      // 等运行过程放完（或点了跳过）再出结果，动画才不会被结果打断
+      return playback.then(function () { return r; });
+    }).then(function (r) {
       S.busy = false;
       btnSubmit.disabled = false;
       btnSubmit.textContent = '结束并运行';
+      symbarEl.classList.remove('busy');
       var total = cases.length;
 
       if (r.fatal) {

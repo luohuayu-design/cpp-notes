@@ -13,17 +13,42 @@ self.onmessage = function (e) {
 
   for (var i = 0; i < cases.length; i++) {
     var out = [];
+    var sent = 0;
+    var asked = false;
+    var buf = '';
+    var flush = function (idx) {
+      return function () {
+        if (!buf) return;
+        self.postMessage({ type: 'out', index: idx, text: buf });
+        sent += buf.length;
+        buf = '';
+      };
+    }(i);
     var res = { type: 'case', index: i, ok: true, out: '', error: '' };
     try {
       self.window.JSCPP.run(code, '', {
         stdio: {
-          // 每个用例的输入一次给完，程序再读就算到了输入末尾
+          // 每个用例的输入一次给完，程序再读就算到了输入末尾；
+          // 第一次取输入时告诉页面「现在要喂这一串」，页面把它像打字一样显示出来
           drain: (function (idx) {
-            return function () { return (cases[idx] && cases[idx].in) || ''; };
+            return function () {
+              var text = (cases[idx] && cases[idx].in) || '';
+              if (!asked) {
+                asked = true;
+                self.postMessage({ type: 'ask', index: idx, text: text });
+              }
+              return text;
+            };
           })(i),
           needInput: function () { return ''; },
           write: function (s) {
-            if (out.length < 4000) out.push(String(s));
+            s = String(s);
+            if (out.length < 4000) out.push(s);
+            // 边跑边把输出发回页面，让学生看到一行行冒出来（小批量发送，避免刷屏卡顿）
+            if (sent + buf.length < 6000) {
+              buf += s;
+              if (buf.length >= 24 || buf.indexOf('\n') >= 0) flush();
+            }
           }
         },
         maxTimeout: timeout
@@ -41,6 +66,7 @@ self.onmessage = function (e) {
         res.error = msg;
       }
     }
+    flush();
     res.out = out.join('');
     self.postMessage(res);
     if (!res.ok) break;
