@@ -493,7 +493,7 @@
     <p>还没通过，现在的代码不会保存，用时也不计入成绩。</p>
     <div class="row">
       <button class="btn ghost" id="btnLeaveCancel" type="button">继续做</button>
-      <button class="btn danger" id="btnLeaveOk" type="button">放弃并退出</button>
+      <button class="btn danger" id="btnLeaveOk" type="button">放弃并返回列表</button>
     </div>
   </div>
 </div>
@@ -2015,9 +2015,10 @@
   var rvBody = document.getElementById('rvBody');
   var rvTag = document.getElementById('rvTag');
   var RV = {
-    q: [], playing: false, fast: false, ended: false, finishing: false,
+    q: [], playing: false, fast: false, ended: false, finishing: false, live: false,
     cases: [], curOut: null, t0: 0, resolve: null
   };
+  var runSeq = 0;     // 每次提交一个序号，中途返回列表时让旧结果作废
 
   function rvBegin(cases) {
     RV.cases = cases || [];
@@ -2026,6 +2027,7 @@
     RV.fast = false;
     RV.ended = false;
     RV.finishing = false;
+    RV.live = true;
     RV.curOut = null;
     RV.t0 = now();
     rvBody.innerHTML = '';
@@ -2036,11 +2038,13 @@
   }
 
   function rvPush(ev) {
+    if (!RV.live) return;
     RV.q.push(ev);
     rvPump();
   }
 
   function rvEnd() {
+    if (!RV.live) return;
     RV.ended = true;
     rvPump();
   }
@@ -2059,7 +2063,7 @@
   }
 
   function rvPump() {
-    if (RV.playing) return;
+    if (!RV.live || RV.playing) return;
     // 动画播太久就快进，别让学生干等
     if (!RV.fast && now() - RV.t0 > 1800) RV.fast = true;
     if (!RV.q.length) {
@@ -2116,6 +2120,7 @@
       var per = Math.min(26, Math.max(6, Math.round(420 / shown.length)));
       var k = 0;
       var timer = setInterval(function () {
+        if (!RV.live) { clearInterval(timer); return; }
         if (RV.fast) { clearInterval(timer); finishTyping(); return; }
         k++;
         typed.textContent = shown.slice(0, k);
@@ -2247,11 +2252,13 @@
 
     var cases = S.q.samples.concat(S.q.tests);
     var prep = prepare(code);
+    var myRun = ++runSeq;
     var playback = rvBegin(cases);
     judge(prep.code, cases).then(function (r) {
       // 等运行过程放完（或点了跳过）再出结果，动画才不会被结果打断
       return playback.then(function () { return r; });
     }).then(function (r) {
+      if (myRun !== runSeq) return;     // 中途已经返回列表，这次结果作废
       S.busy = false;
       btnSubmit.disabled = false;
       btnSubmit.textContent = '结束并运行';
@@ -2358,13 +2365,27 @@
     startQuiz(next);
   });
 
-  document.getElementById('btnBackPick').addEventListener('click', function () {
+  // 回到关卡列表（做题页、结算页都走这里）
+  function backToPick() {
+    runSeq++;                       // 判题还没跑完的，结果直接作废
+    RV.live = false;
+    RV.q = [];
+    var pending = RV.resolve;
+    RV.resolve = null;
+    if (pending) pending();
+    rvEl.classList.remove('show');
+    S.busy = false;
+    btnSubmit.disabled = false;
+    btnSubmit.textContent = '结束并运行';
+    symbarEl.classList.remove('busy');
     clearInterval(S.timer);
     S.q = null;
     barTitle.textContent = '代码闯关';
     renderPick();
     show('Pick');
-  });
+  }
+
+  document.getElementById('btnBackPick').addEventListener('click', backToPick);
 
   btnFold.addEventListener('click', function () {
     foldDesc(!descEl.classList.contains('collapsed'));
@@ -2380,9 +2401,15 @@
   function isBusy() { return !!(S.q && (codeEl.value.trim() || S.submits)); }
 
   btnBack.addEventListener('click', function (e) {
-    if (!isBusy()) return;              // 正常返回
+    // 已经在关卡列表上，返回才是离开这个页面回网站首页
+    if (document.getElementById('viewPick').classList.contains('show')) return;
     e.preventDefault();
-    leaveMask.classList.add('show');
+    // 做题页还没通过时先确认一下，免得误点丢掉代码
+    if (document.getElementById('viewQuiz').classList.contains('show') && isBusy()) {
+      leaveMask.classList.add('show');
+      return;
+    }
+    backToPick();
   });
 
   document.getElementById('btnLeaveCancel').addEventListener('click', function () {
@@ -2392,9 +2419,7 @@
 
   document.getElementById('btnLeaveOk').addEventListener('click', function () {
     leaveMask.classList.remove('show');
-    clearInterval(S.timer);
-    S.q = null;
-    window.location.href = 'index.html';
+    backToPick();
   });
 
   document.addEventListener('visibilitychange', function () {
