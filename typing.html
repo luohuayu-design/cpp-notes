@@ -84,6 +84,8 @@
     background: var(--soft); border-left: 3px solid var(--accent);
     font-size: 12.5px; color: var(--dim); line-height: 1.7;
   }
+  .sync-tip { margin: 12px 0 0; font-size: 12px; color: var(--dim); }
+  .sync-tip.on { color: var(--ok); }
 
   /* 倒计时 */
   #viewCount { align-items: center; justify-content: center; }
@@ -230,6 +232,7 @@
       打错不会前进，必须打对当前字符；行首缩进自动跳过，行尾不用按回车。<br>
       建议横屏或竖屏都行，双手托住手机，用拇指敲。
     </p>
+    <p class="sync-tip" id="syncTip"></p>
   </section>
 
   <!-- 倒计时 -->
@@ -497,24 +500,78 @@
     return Math.max(0, end - S.startAt - S.pausedMs);
   }
 
-  /* ================= 存储 ================= */
-  function loadStore() {
+  /* ================= 存储（浏览器 + App 本地存储双写） ================= */
+  // App 打开本页时会注入 CppPadScores，成绩同时写进 App 的本地存储
+  var nativeStore = null;
+  try {
+    if (window.CppPadScores && typeof window.CppPadScores.load === 'function') nativeStore = window.CppPadScores;
+  } catch (e) {}
+
+  function readLocal() {
     try {
       var raw = localStorage.getItem(STORE_KEY);
-      if (!raw) return;
+      if (!raw) return null;
       var o = JSON.parse(raw);
+      return (o && typeof o === 'object') ? o : null;
+    } catch (e) { return null; }
+  }
+
+  function readNative() {
+    if (!nativeStore) return null;
+    try {
+      var raw = nativeStore.load();
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      return (o && typeof o === 'object') ? o : null;
+    } catch (e) { return null; }
+  }
+
+  // 两边都可能有成绩：每题取更高的 CPM，历史按时间合并去重
+  function mergeData(list) {
+    var out = { best: {}, history: [], settings: { symbar: true, sound: false } };
+    list.forEach(function (o) {
       if (!o || typeof o !== 'object') return;
-      if (o.best && typeof o.best === 'object') D.best = o.best;
-      if (o.history instanceof Array) D.history = o.history.slice(0, 20);
-      if (o.settings && typeof o.settings === 'object') {
-        if (typeof o.settings.symbar === 'boolean') D.settings.symbar = o.settings.symbar;
-        if (typeof o.settings.sound === 'boolean') D.settings.sound = o.settings.sound;
+      if (o.best && typeof o.best === 'object') {
+        Object.keys(o.best).forEach(function (id) {
+          var n = o.best[id];
+          if (!n || typeof n.cpm !== 'number') return;
+          var cur = out.best[id];
+          if (!cur || n.cpm > cur.cpm) out.best[id] = n;
+        });
       }
-    } catch (e) {}
+      if (o.history instanceof Array) {
+        o.history.forEach(function (h) { if (h && h.id) out.history.push(h); });
+      }
+      if (o.settings && typeof o.settings === 'object') {
+        if (typeof o.settings.symbar === 'boolean') out.settings.symbar = o.settings.symbar;
+        if (typeof o.settings.sound === 'boolean') out.settings.sound = o.settings.sound;
+      }
+    });
+    out.history.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+    var seen = {}, keep = [];
+    out.history.forEach(function (h) {
+      var k = h.id + '@' + h.at;
+      if (seen[k]) return;
+      seen[k] = 1;
+      if (keep.length < 20) keep.push(h);
+    });
+    out.history = keep;
+    return out;
+  }
+
+  function loadStore() {
+    var local = readLocal();
+    var remote = readNative();
+    if (!local && !remote) return;
+    D = mergeData([local, remote]);
+    // 合并结果立刻回写两边，浏览器和 App 的数据保持一致
+    saveStore();
   }
 
   function saveStore() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(D)); } catch (e) {}
+    var raw = JSON.stringify(D);
+    try { localStorage.setItem(STORE_KEY, raw); } catch (e) {}
+    if (nativeStore) { try { nativeStore.save(raw); } catch (e) {} }
   }
 
   /* ================= 视图 ================= */
@@ -968,6 +1025,16 @@
   applySymbar();
   renderModes();
   show('Pick');
+  (function syncTip() {
+    var el = document.getElementById('syncTip');
+    if (!el) return;
+    if (nativeStore) {
+      el.textContent = '成绩会同时保存到 App 本地存储，换页面、重开 App 都还在';
+      el.classList.add('on');
+    } else {
+      el.textContent = '成绩保存在本机浏览器里；在 App 内打开会自动同步到 App 本地存储';
+    }
+  })();
 })();
 </script>
 </body>
