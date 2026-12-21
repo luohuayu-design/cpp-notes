@@ -178,6 +178,8 @@
     -webkit-user-select: text; user-select: text;
   }
   #code::selection { background: rgba(79, 168, 255, .32); }
+  /* 和 App 编辑器一样不显示滚动条，代码区干净一点 */
+  #code::-webkit-scrollbar { width: 0; height: 0; }
   /* 输入法组字期间高亮层会挡字，直接露出输入框自己的文字 */
   #code.composing {
     color: var(--text); -webkit-text-fill-color: var(--text);
@@ -432,6 +434,7 @@
     <button class="pill" id="btnCloseMenu" type="button">关闭</button>
   </div>
   <div class="list">
+    <button class="row" id="mUndo" type="button">撤回上一处编辑<span class="sub">Ctrl+Z</span></button>
     <button class="row" id="mSym" type="button">符号条<span class="sub" id="symNow">开</span></button>
     <button class="row" id="mTwoRows" type="button">符号条分两行<span class="sub" id="twoRowsNow">关</span></button>
     <button class="row" id="mFontMinus" type="button">缩小字号<span class="sub" id="fontNow">13px</span></button>
@@ -820,6 +823,9 @@
     S.busy = false;
     S.resOpen = false;
     codeEl.value = '';
+    prevValue = '';
+    undoStack = [];
+    lastEditAt = 0;
     updateGutter();
     renderCode();
     barTitle.textContent = '第 ' + q.lesson + ' 次 · ' + q.title;
@@ -922,14 +928,169 @@
     });
   }
 
-  function onEdit() {
+  /* ---------- 编辑行为：换行缩进、括号配对、退格删缩进、撤回（和 App 编辑器一致） ---------- */
+  var PAIRS = { '{': '}', '(': ')', '[': ']', '"': '"', "'": "'" };
+  var undoStack = [];
+  var lastEditAt = 0;
+  var prevValue = '';
+
+  function blockOpens(lineText) {
+    var trimmed = lineText.trim();
+    return /\{\s*$/.test(lineText) ||
+      /^(?:else\s+)?(?:if|for|while|switch)\s*\(.*\)\s*$/.test(trimmed) ||
+      /^else\s*$/.test(trimmed) ||
+      /^do\s*$/.test(trimmed);
+  }
+
+  function newlinePlan(v, s, e) {
+    var lineStart = v.lastIndexOf('\n', s - 1) + 1;
+    var head = v.slice(lineStart, s);
+    var indent = (head.match(/^[ \t]*/) || [''])[0];
+    var opens = blockOpens(head);
+    var add = opens ? indent + '    ' : indent;
+    var closesNext = opens && /^[ \t]*\}/.test(v.slice(e));
+    return {
+      text: '\n' + add + (closesNext ? '\n' + indent : ''),
+      caret: s + 1 + add.length
+    };
+  }
+
+  function backspacePlan(v, s, e) {
+    if (s !== e) return null;
+    var lineStart = v.lastIndexOf('\n', s - 1) + 1;
+    if (s - lineStart <= 0) return null;
+    // 光标前正好是一个 Tab（4 个空格）时整块删除
+    if (s >= 4 && v.slice(s - 4, s) === '    ') return s - 4;
+    // 行首缩进不足一个 Tab 时一次删掉整段缩进
+    if (/^ +$/.test(v.slice(lineStart, s))) return lineStart;
+    return null;
+  }
+
+  // 连续敲字算一次撤回（700ms 内的编辑合并成一步）
+  function rememberUndo(before) {
+    var t = now();
+    if (t - lastEditAt > 700) {
+      undoStack.push(before);
+      if (undoStack.length > 120) undoStack.shift();
+    }
+    lastEditAt = t;
+  }
+
+  function doUndo() {
+    if (!undoStack.length) return;
+    var val = undoStack.pop();
+    codeEl.value = val;
+    prevValue = val;
+    var pos = Math.min(val.length, codeEl.selectionStart);
+    codeEl.selectionStart = codeEl.selectionEnd = pos;
+    updateGutter();
+    renderCode();
+    syncScroll();
+    try { codeEl.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  function onEdit(before) {
+    if (before != null) rememberUndo(before);
+    prevValue = codeEl.value;
     if (!S.startAt && codeEl.value.length) startClock();
     updateGutter();
     renderCode();
     if (S.resOpen) closeResult();
   }
 
-  codeEl.addEventListener('input', onEdit);
+  codeEl.addEventListener('input', function () {
+    if (codeEl.classList.contains('composing')) { onEdit(null); return; }
+    var v = codeEl.value;
+    var prev = prevValue;
+    var minLen = Math.min(v.length, prev.length);
+    var cp = 0;
+    while (cp < minLen && v.charAt(cp) === prev.charAt(cp)) cp++;
+    var cs = 0;
+    while (cs < minLen - cp && v.charAt(v.length - 1 - cs) === prev.charAt(prev.length - 1 - cs)) cs++;
+    var inserted = v.slice(cp, v.length - cs);
+    var p1 = codeEl.selectionStart, p2 = codeEl.selectionEnd;
+
+    if (inserted.length === 1 && p1 === p2 && p1 === cp + 1 && PAIRS[inserted] && v.charAt(cp - 1) !== '\\') {
+      // 打左括号/引号自动补上右边，光标停在中间
+      codeEl.value = v.slice(0, p1) + PAIRS[inserted] + v.slice(p1);
+      codeEl.selectionStart = codeEl.selectionEnd = p1;
+    } else if (inserted === '\n' && p1 === p2) {
+      // 有个别输入法拦不住换行，这里按上一行补一次缩进
+      var aboveEnd = p1 - 1;
+      var aboveStart = v.lastIndexOf('\n', aboveEnd - 1) + 1;
+      var aboveLine = v.slice(aboveStart, aboveEnd);
+      var guard = 0;
+      while (aboveLine.trim() === '' && aboveStart > 0 && guard++ < 500) {
+        aboveEnd = aboveStart - 1;
+        aboveStart = v.lastIndexOf('\n', aboveEnd - 1) + 1;
+        aboveLine = v.slice(aboveStart, aboveEnd);
+      }
+      var indent = (aboveLine.match(/^[ \t]*/) || [''])[0];
+      var opens = blockOpens(aboveLine);
+      var add = opens ? indent + '    ' : indent;
+      var rest = v.slice(p1);
+      var closesNext = opens && /^[ \t]*\}/.test(rest);
+      if (add || closesNext) {
+        codeEl.value = v.slice(0, p1) + add + (closesNext ? '\n' + indent : '') + rest;
+        codeEl.selectionStart = codeEl.selectionEnd = p1 + add.length;
+      }
+    } else if (inserted === '}' && p1 === p2) {
+      if (v.charAt(p1) === '}') {
+        // 后面已经有右花括号：直接跨过去，不重复插入
+        codeEl.value = v.slice(0, p1) + v.slice(p1 + 1);
+        codeEl.selectionStart = codeEl.selectionEnd = p1;
+      } else {
+        // 在只有空白的行上打右花括号：先退一级缩进
+        var ls = v.lastIndexOf('\n', cp - 1) + 1;
+        var head = v.slice(ls, cp);
+        if (head && /^[ \t]+$/.test(head)) {
+          var strip = 0;
+          if (head.charAt(head.length - 1) === '\t') {
+            strip = 1;
+          } else {
+            var n = 0;
+            while (n < 4 && head.charAt(head.length - 1 - n) === ' ') n++;
+            strip = n;
+          }
+          if (strip) {
+            codeEl.value = v.slice(0, ls) + head.slice(0, head.length - strip) + v.slice(cp);
+            codeEl.selectionStart = codeEl.selectionEnd = p1 - strip;
+          }
+        }
+      }
+    }
+    onEdit(prev);
+  });
+
+  // 换行和退格走 beforeinput，手机键盘、输入法都拦得到
+  function insertNewline() {
+    var v = codeEl.value, s = codeEl.selectionStart, en = codeEl.selectionEnd;
+    var plan = newlinePlan(v, s, en);
+    codeEl.value = v.slice(0, s) + plan.text + v.slice(en);
+    codeEl.selectionStart = codeEl.selectionEnd = plan.caret;
+    onEdit(v);
+    syncScroll();
+  }
+
+  codeEl.addEventListener('beforeinput', function (e) {
+    if (codeEl.classList.contains('composing') || !e.cancelable) return;
+    if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') {
+      e.preventDefault();
+      insertNewline();
+      return;
+    }
+    if (e.inputType === 'deleteContentBackward') {
+      var s2 = codeEl.selectionStart;
+      var cut = backspacePlan(codeEl.value, s2, codeEl.selectionEnd);
+      if (cut != null) {
+        e.preventDefault();
+        var before = codeEl.value;
+        codeEl.value = before.slice(0, cut) + before.slice(s2);
+        codeEl.selectionStart = codeEl.selectionEnd = cut;
+        onEdit(before);
+      }
+    }
+  });
 
   codeEl.addEventListener('scroll', syncScroll);
 
@@ -939,35 +1100,50 @@
   });
   codeEl.addEventListener('compositionend', function () {
     codeEl.classList.remove('composing');
+    prevValue = codeEl.value;
     renderCode();
   });
 
   codeEl.addEventListener('keydown', function (e) {
     if (e.isComposing) return;
     if (e.key === 'Enter') {
+      // 回车直接接管：beforeinput 拦不到的老 WebView 也走这条
       e.preventDefault();
-      var v = codeEl.value;
-      var pos = codeEl.selectionStart;
-      var lineStart = v.lastIndexOf('\n', pos - 1) + 1;
-      var line = v.slice(lineStart, pos);
-      var indent = /^[ \t]*/.exec(line)[0];
-      var extra = /\{\s*$/.test(line) ? '    ' : '';
-      insertText('\n' + indent + extra);
+      insertNewline();
       return;
     }
     if (e.key === 'Tab') {
       e.preventDefault();
       insertText('    ');
+    } else if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) {
+      e.preventDefault();
+      doUndo();
     }
   });
 
-  function insertText(text) {
-    var st = codeEl.selectionStart, en = codeEl.selectionEnd;
+  function replaceRange(st, en, text, caret) {
     var v = codeEl.value;
     codeEl.value = v.slice(0, st) + text + v.slice(en);
-    var at = st + text.length;
-    codeEl.selectionStart = codeEl.selectionEnd = at;
-    onEdit();
+    codeEl.selectionStart = codeEl.selectionEnd = caret;
+    onEdit(v);
+    syncScroll();
+  }
+
+  function insertText(text) {
+    var st = codeEl.selectionStart, en = codeEl.selectionEnd;
+    replaceRange(st, en, text, st + text.length);
+  }
+
+  // 符号键：括号/引号成对插入，选中了文字就把选中内容包起来
+  function insertKey(ch) {
+    if (ch === '__tab__') { insertText('    '); return; }
+    var st = codeEl.selectionStart, en = codeEl.selectionEnd;
+    if (PAIRS[ch]) {
+      var selected = codeEl.value.slice(st, en);
+      replaceRange(st, en, ch + selected + PAIRS[ch], selected ? st + 1 + selected.length : st + 1);
+    } else {
+      replaceRange(st, en, ch, st + ch.length);
+    }
   }
 
   /* ================= 符号条（键位、两行排布、字号都和 App 编辑器一致） ================= */
@@ -991,7 +1167,7 @@
       if (dragged) return;
       e.preventDefault();
       try { codeEl.focus({ preventScroll: true }); } catch (err) {}
-      insertText(it.k === '__tab__' ? '    ' : it.k);
+      insertKey(it.k);
     });
     symbarEl.appendChild(b);
   });
@@ -1041,6 +1217,11 @@
   btnMore.addEventListener('click', openMenu);
   menuBackdrop.addEventListener('click', closeMenu);
   document.getElementById('btnCloseMenu').addEventListener('click', closeMenu);
+
+  document.getElementById('mUndo').addEventListener('click', function () {
+    closeMenu();
+    doUndo();
+  });
 
   document.getElementById('mSym').addEventListener('click', function () {
     D.settings.symbar = !D.settings.symbar;
