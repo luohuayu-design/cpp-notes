@@ -986,6 +986,7 @@
     updateGutter();
     renderCode();
     syncScroll();
+    ensureCaretVisible();
     try { codeEl.focus({ preventScroll: true }); } catch (e) {}
   }
 
@@ -1070,6 +1071,7 @@
     codeEl.selectionStart = codeEl.selectionEnd = plan.caret;
     onEdit(v);
     syncScroll();
+    ensureCaretVisible();
   }
 
   codeEl.addEventListener('beforeinput', function (e) {
@@ -1121,12 +1123,56 @@
     }
   });
 
+  /* 用符号条、回车、撤回改完代码后，把光标滚回可视区（对应 App 编辑器的 followCaret） */
+  var caretMeter = document.createElement('span');
+  caretMeter.style.cssText = 'position:absolute;left:0;top:-9999px;visibility:hidden;white-space:pre;pointer-events:none';
+  document.body.appendChild(caretMeter);
+
+  var followPending = false;
+  function ensureCaretVisible() {
+    if (followPending) return;
+    followPending = true;
+    requestAnimationFrame(function () { followPending = false; followCaret(); });
+  }
+
+  function followCaret() {
+    var v = codeEl.value, pos = codeEl.selectionStart;
+    var cs = getComputedStyle(codeEl);
+    var lh = parseFloat(cs.lineHeight) || (parseFloat(cs.fontSize) || 13) * 1.55;
+    var padL = parseFloat(cs.paddingLeft) || 0;
+    var padT = parseFloat(cs.paddingTop) || 0;
+    var lineStart = v.lastIndexOf('\n', pos - 1) + 1;
+    caretMeter.style.fontFamily = cs.fontFamily;
+    caretMeter.style.fontSize = cs.fontSize;
+    caretMeter.style.fontWeight = cs.fontWeight;
+    caretMeter.style.letterSpacing = cs.letterSpacing;
+    caretMeter.style.tabSize = '4';
+    caretMeter.textContent = v.slice(lineStart, pos).replace(/\t/g, '    ');
+    var x = padL + caretMeter.getBoundingClientRect().width;
+    var line = 0;
+    for (var i = v.indexOf('\n'); i !== -1 && i < pos; i = v.indexOf('\n', i + 1)) line++;
+    var y = padT + line * lh;
+    var viewW = codeEl.clientWidth, viewH = codeEl.clientHeight;
+    var sl = codeEl.scrollLeft, st = codeEl.scrollTop;
+    if (x < sl + 8) sl = x - 8;
+    else if (x > sl + viewW - 24) sl = x - viewW + 24;
+    // 光标放在可视区偏上（约 35%）的位置，下面能多露出几行
+    var rel = y - st;
+    if (rel < viewH * 0.15 || rel > viewH * 0.58) st = y - viewH * 0.35;
+    sl = Math.max(0, Math.round(sl));
+    st = Math.max(0, Math.round(st));
+    if (sl !== codeEl.scrollLeft) codeEl.scrollLeft = sl;
+    if (st !== codeEl.scrollTop) codeEl.scrollTop = st;
+    syncScroll();
+  }
+
   function replaceRange(st, en, text, caret) {
     var v = codeEl.value;
     codeEl.value = v.slice(0, st) + text + v.slice(en);
     codeEl.selectionStart = codeEl.selectionEnd = caret;
     onEdit(v);
     syncScroll();
+    ensureCaretVisible();
   }
 
   function insertText(text) {
