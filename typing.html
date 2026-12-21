@@ -20,6 +20,9 @@
     --ok: #6ee7a8;
     --warn: #ffcb6b;
     --bad: #ff7b7b;
+    /* 代码区字号/行高：高亮层、输入框、行号必须完全一致，改字号时行高跟着变 */
+    --code-fz: 13px;
+    --code-lh: calc(var(--code-fz, 13px) * 1.55);
     color-scheme: dark;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -153,17 +156,43 @@
     text-align: right; white-space: pre; user-select: none;
     color: #4d5a6b; background: #0b0e13; border-right: 1px solid #1b222c;
     font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-    font-size: calc(var(--code-fz, 13px) - 1px); line-height: 1.55;
+    font-size: var(--code-fz, 13px); line-height: var(--code-lh, 20.15px);
+  }
+  /* 代码区：底下是高亮层，上面是透明的输入框（和 App 编辑器同一套做法） */
+  .codewrap { position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; }
+  .hl {
+    position: absolute; left: 0; top: 0; margin: 0; padding: 9px 10px;
+    pointer-events: none; will-change: transform;
+    font-family: ui-monospace, SFMono-Regular, Consolas, "Roboto Mono", monospace;
+    font-size: var(--code-fz, 13px); line-height: var(--code-lh, 20.15px);
+    white-space: pre; tab-size: 4; color: var(--text);
   }
   #code {
-    flex: 1 1 auto; min-width: 0; margin: 0; padding: 9px 10px; border: 0; outline: none;
-    resize: none; background: transparent; color: var(--text); caret-color: #fff;
+    position: absolute; left: 0; top: 0; width: 100%; height: 100%; margin: 0; padding: 9px 10px;
+    border: 0; outline: none; resize: none; z-index: 2;
+    background: transparent; color: transparent; -webkit-text-fill-color: transparent;
+    caret-color: #fff;
     font-family: ui-monospace, SFMono-Regular, Consolas, "Roboto Mono", monospace;
-    font-size: var(--code-fz, 13px); line-height: 1.55;
+    font-size: var(--code-fz, 13px); line-height: var(--code-lh, 20.15px);
     white-space: pre; overflow: auto; tab-size: 4;
     -webkit-user-select: text; user-select: text;
   }
-  #code::placeholder { color: #46525f; }
+  #code::selection { background: rgba(79, 168, 255, .32); }
+  /* 输入法组字期间高亮层会挡字，直接露出输入框自己的文字 */
+  #code.composing {
+    color: var(--text); -webkit-text-fill-color: var(--text);
+    background: #0b0e13; z-index: 3;
+  }
+  #code::placeholder { color: #46525f; -webkit-text-fill-color: #46525f; }
+  /* 高亮配色与 App 编辑器一致 */
+  .hl .c { color: #5c6773; font-style: italic; }
+  .hl .s { color: #c3e88d; }
+  .hl .p { color: #ffcb6b; }
+  .hl .n { color: #f78c6c; }
+  .hl .k { color: #c792ea; }
+  .hl .b { color: #82aaff; }
+  .hl .f { color: #82aaff; }
+  .hl .o { color: #89ddff; }
 
   /* 判定结果 */
   .res {
@@ -355,8 +384,11 @@
 
     <div class="editor">
       <pre class="gutter" id="gutter">1</pre>
-      <textarea id="code" wrap="off" spellcheck="false" autocapitalize="off" autocorrect="off"
-                autocomplete="off" placeholder="在这里写代码，从 #include 开始"></textarea>
+      <div class="codewrap">
+        <pre class="hl" id="hl" aria-hidden="true"></pre>
+        <textarea id="code" wrap="off" spellcheck="false" autocapitalize="off" autocorrect="off"
+                  autocomplete="off" placeholder="在这里写代码，从 #include 开始"></textarea>
+      </div>
     </div>
 
     <div class="res idle" id="result">
@@ -602,6 +634,7 @@
   var btnFold = document.getElementById('btnFold');
   var codeEl = document.getElementById('code');
   var gutter = document.getElementById('gutter');
+  var hlEl = document.getElementById('hl');
   var resultEl = document.getElementById('result');
   var resHead = document.getElementById('resHead');
   var resBody = document.getElementById('resBody');
@@ -788,6 +821,7 @@
     S.resOpen = false;
     codeEl.value = '';
     updateGutter();
+    renderCode();
     barTitle.textContent = '第 ' + q.lesson + ' 次 · ' + q.title;
     qTitle.textContent = q.title;
     qMeta.textContent = '第 ' + q.lesson + ' 次上机 · 共 ' +
@@ -816,6 +850,57 @@
     if (!S.startAt) S.startAt = now();
   }
 
+  /* ================= 语法高亮（配色、分词规则和 App 编辑器一致） ================= */
+  var KEYWORDS = ('alignas alignof and asm auto bool break case catch char class const constexpr ' +
+    'const_cast continue decltype default delete do double dynamic_cast else enum explicit export ' +
+    'extern false float for friend goto if inline int long mutable namespace new noexcept nullptr ' +
+    'operator or private protected public register reinterpret_cast return short signed sizeof ' +
+    'static static_cast struct switch template this throw true try typedef typeid typename union ' +
+    'unsigned using virtual void volatile wchar_t while override final').split(' ');
+  var BUILTINS = ('std string vector map set unordered_map queue stack deque pair list cout cin cerr ' +
+    'endl printf scanf puts gets strlen strcmp strcpy memset memcpy malloc free abs sqrt pow floor ' +
+    'ceil sort max min swap to_string stoi substr size length push_back pop_back begin end c_str ' +
+    'getline setw setprecision fixed').split(' ');
+  var KEY_SET = {}, BUILTIN_SET = {};
+  KEYWORDS.forEach(function (w) { KEY_SET[w] = 1; });
+  BUILTINS.forEach(function (w) { BUILTIN_SET[w] = 1; });
+
+  var TOKEN_RE = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|(^[ \t]*#[^\n]*)|(\b\d[\w.]*\b)|([A-Za-z_]\w*)|([{}()\[\];,.<>+\-*\/%=!&|^~?:]+)/gm;
+
+  function escHl(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function highlight(code) {
+    var out = '', last = 0, m;
+    TOKEN_RE.lastIndex = 0;
+    while ((m = TOKEN_RE.exec(code)) !== null) {
+      out += escHl(code.slice(last, m.index));
+      if (m[1]) out += '<span class="c">' + escHl(m[1]) + '</span>';
+      else if (m[2]) out += '<span class="s">' + escHl(m[2]) + '</span>';
+      else if (m[3]) out += '<span class="p">' + escHl(m[3]) + '</span>';
+      else if (m[4]) out += '<span class="n">' + escHl(m[4]) + '</span>';
+      else if (m[5]) {
+        var w = m[5];
+        if (KEY_SET[w]) out += '<span class="k">' + w + '</span>';
+        else if (BUILTIN_SET[w]) out += '<span class="b">' + w + '</span>';
+        else if (code.charAt(m.index + w.length) === '(') out += '<span class="f">' + w + '</span>';
+        else out += w;
+      } else {
+        out += '<span class="o">' + escHl(m[6]) + '</span>';
+      }
+      last = m.index + m[0].length;
+    }
+    out += escHl(code.slice(last));
+    return out;
+  }
+
+  function syncScroll() {
+    var x = codeEl.scrollLeft, y = codeEl.scrollTop;
+    hlEl.style.transform = 'translate(' + (-x) + 'px,' + (-y) + 'px)';
+    gutter.scrollTop = y;
+  }
+
   function updateGutter() {
     var n = codeEl.value.split('\n').length;
     if (gutter.dataset.n === String(n)) return;
@@ -825,16 +910,36 @@
     gutter.textContent = arr.join('\n');
   }
 
+  var hlPending = false;
+  function renderCode() {
+    if (hlPending) return;
+    hlPending = true;
+    requestAnimationFrame(function () {
+      hlPending = false;
+      hlEl.innerHTML = highlight(codeEl.value) + '\n ';
+      updateGutter();
+      syncScroll();
+    });
+  }
+
   function onEdit() {
     if (!S.startAt && codeEl.value.length) startClock();
     updateGutter();
+    renderCode();
     if (S.resOpen) closeResult();
   }
 
   codeEl.addEventListener('input', onEdit);
 
-  codeEl.addEventListener('scroll', function () {
-    gutter.scrollTop = codeEl.scrollTop;
+  codeEl.addEventListener('scroll', syncScroll);
+
+  // 输入法组字期间先露出输入框自己的文字，组完字再交给高亮层
+  codeEl.addEventListener('compositionstart', function () {
+    codeEl.classList.add('composing');
+  });
+  codeEl.addEventListener('compositionend', function () {
+    codeEl.classList.remove('composing');
+    renderCode();
   });
 
   codeEl.addEventListener('keydown', function (e) {
@@ -871,8 +976,20 @@
     b.type = 'button';
     b.textContent = it.label || it.k;
     if (it.wide) b.className = 'wide';
+    // 抬手才插入：手指在符号条上左右滑动是翻符号条，不能顺手把符号打进代码里
+    var downX = 0, downY = 0, dragged = false;
     b.addEventListener('pointerdown', function (e) {
-      e.preventDefault();             // 别抢走输入框焦点，键盘不会收起
+      downX = e.clientX; downY = e.clientY; dragged = false;
+    });
+    b.addEventListener('pointermove', function (e) {
+      if (Math.abs(e.clientX - downX) > 8 || Math.abs(e.clientY - downY) > 8) dragged = true;
+    });
+    b.addEventListener('pointercancel', function () {
+      dragged = true;                 // 手指一动，浏览器就把手势当成滑动，事件被取消
+    });
+    b.addEventListener('pointerup', function (e) {
+      if (dragged) return;
+      e.preventDefault();
       try { codeEl.focus({ preventScroll: true }); } catch (err) {}
       insertText(it.k === '__tab__' ? '    ' : it.k);
     });
