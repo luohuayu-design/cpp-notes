@@ -1,6 +1,6 @@
 /* 代码闯关的判题线程：JSCPP 是同步执行，放在 Worker 里，页面和计时器都不会被卡住 */
 self.window = self;
-importScripts('jscpp.js');
+importScripts('jscpp.js?v=20261224');
 
 self.postMessage({ type: 'ready' });
 
