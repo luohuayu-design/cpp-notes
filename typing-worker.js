@@ -1,6 +1,6 @@
 /* 代码闯关的判题线程：JSCPP 是同步执行，放在 Worker 里，页面和计时器都不会被卡住 */
 self.window = self;
-importScripts('jscpp.js?v=20261224');
+importScripts('jscpp.js?v=20261225');
 
 self.postMessage({ type: 'ready' });
 
@@ -51,7 +51,10 @@ self.onmessage = function (e) {
             }
           }
         },
-        maxTimeout: timeout
+        maxTimeout: timeout,
+        // 无符号溢出按 C 标准静默截断（unsigned char sum = 300 得 44），
+        // 否则 jscpp 会直接报 "overflow when casting" 把整个程序停掉
+        unsigned_overflow: 'ignore'
       });
     } catch (err) {
       var msg = String(err && err.message ? err.message : err);
