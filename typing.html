@@ -271,20 +271,23 @@
   }
   /* 判题时符号条先禁掉，免得在运行过程盖着的时候往看不见的代码里插符号 */
   .symbar.busy { opacity: .4; pointer-events: none; }
-  .symbar button {
+  .symbar .key {
     flex: none; min-width: 38px; height: 34px; padding: 0 10px; border-radius: 9px;
     border: 1px solid #2a3441; background: #1a222c; color: #cfdae6;
     font: 600 14px ui-monospace, Consolas, monospace; touch-action: manipulation;
+    /* 用不可聚焦的 div 做键：点它不会把焦点从代码框抢走，软键盘才不会缩回 */
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; user-select: none; -webkit-user-select: none;
   }
-  .symbar button:active { background: #25303d; }
+  .symbar .key:active { background: #25303d; }
   .symbar .wide { min-width: 52px; }
   /* 分两行：铺成 13 列，不用左右滑动（和 App 编辑器同一套规则） */
   .symbar.twoRows {
     display: grid; grid-template-columns: repeat(13, minmax(0, 1fr));
     gap: 4px; overflow-x: hidden;
   }
-  .symbar.twoRows button { min-width: 0; width: 100%; height: 30px; padding: 0 2px; font-size: 12px; }
-  .symbar.twoRows button.wide { min-width: 0; font-size: 11px; }
+  .symbar.twoRows .key { min-width: 0; width: 100%; height: 30px; padding: 0 2px; font-size: 12px; }
+  .symbar.twoRows .key.wide { min-width: 0; font-size: 11px; }
   body.noSym .symbar { display: none; }
   .btn {
     font-family: inherit; font-size: 14px; font-weight: 600; border: 0; cursor: pointer;
@@ -1239,10 +1242,10 @@
 
   /* ================= 符号条（键位、两行排布、字号都和 App 编辑器一致） ================= */
   SYMBOLS.forEach(function (it) {
-    var b = document.createElement('button');
-    b.type = 'button';
+    // 用 div 而不是 button：button 被点中会拿走焦点，代码框一失焦软键盘就缩回去
+    var b = document.createElement('div');
+    b.className = 'key' + (it.wide ? ' wide' : '');
     b.textContent = it.label || it.k;
-    if (it.wide) b.className = 'wide';
     // 抬手才插入：手指在符号条上左右滑动是翻符号条，不能顺手把符号打进代码里
     var downX = 0, downY = 0, dragged = false;
     b.addEventListener('pointerdown', function (e) {
