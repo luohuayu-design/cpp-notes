@@ -210,8 +210,13 @@
   .res.pending .dot { background: var(--accent); }
   .res.ok .res-head { color: var(--ok); }
   .res.ok .dot { background: var(--ok); }
-  .res.bad .res-head { color: var(--bad); }
+  .res.bad .res-head { color: var(--bad); cursor: pointer; }
   .res.bad .dot { background: var(--bad); }
+  .res-head .res-fold {
+    margin-left: auto; font-size: 11px; font-weight: 500; color: var(--accent);
+    white-space: nowrap;
+  }
+  .res-head .res-fold[hidden] { display: none; }
   .res-body { margin-top: 6px; display: none; }
   .res.bad .res-body.open { display: block; }
   .res-body .line { margin-bottom: 6px; }
@@ -245,6 +250,13 @@
   .rv-head b { color: var(--accent); font-weight: 600; font-size: 12px; }
   .rv-head .rv-tag { font-family: ui-monospace, Consolas, monospace; color: #6f7f92; }
   .rv-head .rv-skip { margin-left: auto; font-size: 10.5px; color: #46525f; }
+  .rv-head .rv-close {
+    flex: none; width: 22px; height: 22px; padding: 0; border-radius: 6px;
+    border: 1px solid #2a3441; background: #1a222c; color: #8b98a8;
+    font: 600 12px/1 ui-monospace, Consolas, monospace; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .rv-head .rv-close:active { background: #25303d; color: #e6edf3; }
   .rv-body {
     flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 10px 16px;
     font: 12px/1.75 ui-monospace, SFMono-Regular, Consolas, monospace; color: #d7e3ef;
@@ -436,13 +448,14 @@
           <b>运行过程</b>
           <span class="rv-tag" id="rvTag"></span>
           <span class="rv-skip">点一下跳过</span>
+          <button class="rv-close" id="rvClose" type="button" aria-label="关闭运行过程">✕</button>
         </div>
         <div class="rv-body" id="rvBody"></div>
       </div>
     </div>
 
     <div class="res idle" id="result">
-      <div class="res-head"><span class="dot"></span><span id="resHead">写完点右下角「结束并运行」</span></div>
+      <div class="res-head"><span class="dot"></span><span id="resHead">写完点右下角「结束并运行」</span><span class="res-fold" id="resFold" hidden></span></div>
       <div class="res-body" id="resBody"></div>
     </div>
 
@@ -1355,22 +1368,34 @@
   }
 
   /* ================= 结果区 ================= */
+  var resFoldEl = document.getElementById('resFold');
+
+  // 失败详情默认展开，头部右侧给一个明确的收起/展开提示，别让人以为关不掉
+  function updateResFold() {
+    var canFold = resultEl.classList.contains('bad') && !!resBody.innerHTML;
+    resFoldEl.hidden = !canFold;
+    if (canFold) resFoldEl.textContent = S.resOpen ? '收起 ▲' : '展开 ▼';
+  }
+
   function setResult(kind, head, bodyHtml) {
     resultEl.className = 'res ' + kind;
     resHead.textContent = head;
     resBody.innerHTML = bodyHtml || '';
     S.resOpen = false;
     if (kind === 'bad' && bodyHtml) openResult();
+    updateResFold();
   }
 
   function openResult() {
     resBody.classList.add('open');
     S.resOpen = true;
+    updateResFold();
   }
 
   function closeResult() {
     resBody.classList.remove('open');
     S.resOpen = false;
+    updateResFold();
   }
 
   resHead.parentNode.addEventListener('click', function () {
@@ -2032,6 +2057,7 @@
     RV.finishing = false;
     RV.live = true;
     RV.curOut = null;
+    RV.gen = (RV.gen || 0) + 1;
     RV.t0 = now();
     rvBody.innerHTML = '';
     rvTag.textContent = '共 ' + RV.cases.length + ' 个用例';
@@ -2080,16 +2106,26 @@
     });
   }
 
-  function rvFinish() {
+  function rvFinish(immediate) {
     if (RV.finishing) return;
     RV.finishing = true;
     var done = RV.resolve;
     RV.resolve = null;
+    var gen = RV.gen;
     setTimeout(function () {
-      rvEl.classList.remove('show');
+      // 期间又点了提交的话，别把新一次的面板关掉
+      if (gen === RV.gen) rvEl.classList.remove('show');
       RV.finishing = false;
       if (done) done();
-    }, RV.fast ? 0 : 300);
+    }, (immediate || RV.fast) ? 0 : 300);
+  }
+
+  // 手动关掉运行过程：判题还在后台跑，结果照常出来
+  function rvDismiss() {
+    RV.fast = true;
+    RV.q = [];
+    rvFinish(true);
+    rvEl.classList.remove('show');
   }
 
   function rvPlay(ev, next) {
@@ -2123,7 +2159,7 @@
       var per = Math.min(26, Math.max(6, Math.round(420 / shown.length)));
       var k = 0;
       var timer = setInterval(function () {
-        if (!RV.live) { clearInterval(timer); return; }
+        if (!RV.live) { clearInterval(timer); next(); return; }
         if (RV.fast) { clearInterval(timer); finishTyping(); return; }
         k++;
         typed.textContent = shown.slice(0, k);
@@ -2165,10 +2201,18 @@
     next();
   }
 
-  // 点一下终端就快进到结果
-  rvEl.addEventListener('click', function () {
+  // 点终端：有东西在播就快进；已经没有可播的内容（程序还在跑）就直接收起，别干等着关不掉
+  rvEl.addEventListener('click', function (e) {
+    if (e.target && e.target.id === 'rvClose') return;
     RV.fast = true;
+    if (!RV.q.length && !RV.ended) { rvDismiss(); return; }
     rvPump();
+  });
+
+  document.getElementById('rvClose').addEventListener('click', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    rvDismiss();
   });
 
   function judge(code, cases) {
@@ -2262,6 +2306,7 @@
       return playback.then(function () { return r; });
     }).then(function (r) {
       if (myRun !== runSeq) return;     // 中途已经返回列表，这次结果作废
+      rvEl.classList.remove('show');    // 兜底：结果出来时运行过程一定收掉，不留在屏幕上
       S.busy = false;
       btnSubmit.disabled = false;
       btnSubmit.textContent = '结束并运行';
