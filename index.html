@@ -331,6 +331,11 @@
     .view-head h2 { font-size: 17px; }
     footer { font-size: 12.5px; }
   }
+.search-hit{display:flex;gap:6px;flex-wrap:wrap}
+.hit-badge{font-size:11.5px;font-weight:600;padding:2px 7px;border-radius:6px;background:rgba(79,168,255,.15);color:#7cc0ff}
+.hit-badge.body{background:rgba(16,185,129,.14);color:#4ade80}
+.file-snippet{font-size:12.5px;line-height:1.65;color:#b6c2d2;background:rgba(255,255,255,.03);border-left:3px solid #2f5bff;border-radius:6px;padding:8px 10px;word-break:break-word}
+.file-snippet mark, .file-name mark{background:rgba(250,204,21,.28);color:#fff;border-radius:3px;padding:0 2px}
 </style>
 </head>
 <body>
@@ -355,7 +360,7 @@
         <circle cx="11" cy="11" r="7"></circle>
         <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
       </svg>
-      <input id="search" type="text" placeholder="搜索文件名，例如：指针、数组、循环">
+      <input id="search" type="text" placeholder="搜索文件名或正文，例如：strcpy_s、牛顿迭代">
     </div>
     <button class="btn btn-main" id="downloadAll">下载全部文档</button>
     <a class="btn btn-ghost" id="localServerBtn" href="http://10.198.98.86:8765/" hidden>打开本机服务器</a>
@@ -781,7 +786,7 @@
     return group.group.replace(/^第.+?部分\s*[·:：]?\s*/, "").slice(0, 2) || "资料";
   }
 
-  function fileCard(group, f, showGroupName) {
+  function fileCard(group, f, showGroupName, matchInfo) {
     const card = document.createElement("div");
     card.className = "file";
 
@@ -804,14 +809,24 @@
           : '');
     const meta = (showGroupName ? escapeHtml(group.group) + " · " : "") + kind + " · " + f.size + " · " + f.tag;
 
+    var matchHtml = "";
+    if (matchInfo) {
+      matchHtml = '<div class="search-hit">';
+      if (matchInfo.titleHit) matchHtml += '<span class="hit-badge title">标题/分类命中</span>';
+      if (matchInfo.contentHits > 0) matchHtml += '<span class="hit-badge body">正文命中 ' + matchInfo.contentHits + ' 处</span>';
+      matchHtml += '</div>';
+      if (matchInfo.snippetHtml) matchHtml += '<div class="file-snippet">' + matchInfo.snippetHtml + '</div>';
+    }
+
     card.innerHTML =
       '<div class="file-top">' +
         '<div class="ico">' + icon + '</div>' +
         '<div>' +
-          '<div class="file-name">' + escapeHtml(f.name) + '</div>' +
+          '<div class="file-name">' + (matchInfo && matchInfo.titleHit ? highlightTerms(f.name, viewState.keyword.trim().toLowerCase().split(/\s+/).filter(Boolean)) : escapeHtml(f.name)) + '</div>' +
           '<div class="file-meta">' + meta + '</div>' +
         '</div>' +
       '</div>' +
+      matchHtml +
       '<div class="file-actions">' +
         '<a class="btn-dl" href="' + href + '" download="' + f.name + '">下载</a>' +
         preview +
@@ -837,13 +852,7 @@
         viewState.keyword = "";
         searchEl.value = "";
         history.replaceState(null, "", location.pathname + "#g=" + encodeURIComponent(g.group));
-        (function () {
-    try {
-      var q0 = new URLSearchParams(location.search).get("q");
-      if (q0) { viewState.keyword = q0; searchEl.value = q0; }
-    } catch (e) {}
-  })();
-  render();
+        render();
       });
       grid.appendChild(btn);
     });
@@ -868,31 +877,158 @@
     emptyEl.style.display = "none";
   }
 
-  function renderSearch(kw) {
-    const head = document.createElement("div");
-    head.className = "view-head";
+    // ---------- 全文内容检索：首次搜索时并发拉取全部 Markdown 正文缓存到内存 ----------
+  var contentCache = {};       // 相对路径 -> { text, lower }
+  var indexStarted = false;
+  var indexTotal = 0;
+  var indexLoaded = 0;
+  var indexRerenderTimer = null;
 
-    const results = [];
+  function docRelPath(group, f) {
+    var dir = group.dir || BASE;
+    if (/\.md$/i.test(f.name)) return dir + f.name;
+    if (f.md) return dir + f.md;   // 上机题 Word 没有纯文本，用配套「解析与参考解」md 作正文索引
+    return null;
+  }
+
+  function fetchDocText(rel) {
+    var url = rel.split("/").map(function (s) { return encodeURIComponent(s); }).join("/");
+    return fetch(url).then(function (r) { return r.ok ? r.text() : ""; }).catch(function () { return ""; });
+  }
+
+  function scheduleIndexRefresh() {
+    if (indexRerenderTimer) return;
+    indexRerenderTimer = setTimeout(function () {
+      indexRerenderTimer = null;
+      if (viewState.keyword.trim()) render();
+    }, 100);
+  }
+
+  function ensureContentIndex() {
+    if (indexStarted) return;
+    indexStarted = true;
+    var paths = [];
     DATA.forEach(function (g) {
       g.files.forEach(function (f) {
-        if (f.name.toLowerCase().indexOf(kw) !== -1 || g.group.toLowerCase().indexOf(kw) !== -1) {
-          results.push({ group: g, file: f });
+        var p = docRelPath(g, f);
+        if (p && paths.indexOf(p) === -1) paths.push(p);
+      });
+    });
+    indexTotal = paths.length;
+    var cursor = 0;
+    function worker() {
+      if (cursor >= paths.length) return Promise.resolve();
+      var p = paths[cursor++];
+      return fetchDocText(p).then(function (txt) {
+        contentCache[p] = { text: txt, lower: txt.toLowerCase() };
+        indexLoaded++;
+        scheduleIndexRefresh();
+        return worker();
+      });
+    }
+    var ws = [];
+    for (var i = 0; i < 5; i++) ws.push(worker());
+  }
+
+  function countInText(lowerText, term) {
+    var n = 0, idx = 0;
+    while ((idx = lowerText.indexOf(term, idx)) !== -1) { n++; idx += term.length; }
+    return n;
+  }
+
+  function escapeReg(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+
+  function highlightTerms(raw, terms) {
+    if (!terms.length) return escapeHtml(raw);
+    var pat = new RegExp("(" + terms.map(escapeReg).sort(function (a, b) { return b.length - a.length; }).join("|") + ")", "gi");
+    var parts = raw.split(pat);
+    var out = "";
+    for (var j = 0; j < parts.length; j++) {
+      if (!parts[j]) continue;
+      out += (j % 2 === 1) ? "<mark>" + escapeHtml(parts[j]) + "</mark>" : escapeHtml(parts[j]);
+    }
+    return out;
+  }
+
+  // 从原文截取关键词上下文并安全高亮（先切分再转义，避免高亮破坏 &amp; 等实体）
+  function makeSnippet(rawText, lowerText, terms) {
+    var pos = -1;
+    for (var i = 0; i < terms.length; i++) {
+      var p = lowerText.indexOf(terms[i]);
+      if (p !== -1 && (pos === -1 || p < pos)) pos = p;
+    }
+    if (pos === -1) return "";
+    var start = Math.max(0, pos - 40);
+    var end = Math.min(rawText.length, pos + terms[0].length + 60);
+    var slice = rawText.slice(start, end)
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")   // 链接只保留文字
+      .replace(/[#*`]/g, "")                            // 去掉标题/加粗/代码反引号符号
+      .replace(/\s*\|\s*/g, "  ")                      // 表格竖线变空格
+      .replace(/\s+/g, " ").trim();
+    if (start > 0) slice = "… " + slice;
+    if (end < rawText.length) slice = slice + " …";
+    return highlightTerms(slice, terms);
+  }
+
+  function renderSearch(kw) {
+    var kwTrim = kw.trim();
+    var kwLow = kwTrim.toLowerCase();
+    var terms = kwLow.split(/\s+/).filter(function (t) { return t.length > 0; });
+    var results = [];
+
+    DATA.forEach(function (g) {
+      g.files.forEach(function (f) {
+        var nameLow = f.name.toLowerCase();
+        var grpLow = (g.group + " " + (g.desc || "")).toLowerCase();
+        // 标题/分类命中：支持单个关键词短语，或多个空格分隔关键词（全部出现）
+        var titleHit = terms.length > 0 && terms.every(function (t) {
+          return nameLow.indexOf(t) !== -1 || grpLow.indexOf(t) !== -1;
+        });
+        var contentHits = 0, snippetHtml = "";
+        var p = docRelPath(g, f);
+        var cached = p ? contentCache[p] : null;
+        if (cached && terms.length > 0) {
+          var allInBody = terms.every(function (t) { return cached.lower.indexOf(t) !== -1; });
+          if (allInBody) {
+            terms.forEach(function (t) { contentHits += countInText(cached.lower, t); });
+            snippetHtml = makeSnippet(cached.text, cached.lower, terms);
+          }
+        }
+        if (titleHit || contentHits > 0) {
+          results.push({ group: g, file: f, titleHit: titleHit, contentHits: contentHits, snippetHtml: snippetHtml });
         }
       });
     });
 
-    head.innerHTML = '<h2>搜索结果</h2><p>“' + escapeHtml(kw) + '” 共找到 ' + results.length + ' 份文件</p>';
+    // 排序：文件名/分类命中优先；同为标题命中的看正文出现次数，纯正文命中的按出现次数从高到低排
+    results.sort(function (a, b) {
+      if (a.titleHit !== b.titleHit) return a.titleHit ? -1 : 1;
+      if (b.contentHits !== a.contentHits) return b.contentHits - a.contentHits;
+      return 0;
+    });
+
+    var bodyHitCount = results.filter(function (r) { return r.contentHits > 0; }).length;
+    var indexing = indexStarted && indexLoaded < indexTotal;
+    var head = document.createElement("div");
+    head.className = "view-head";
+    var sub = "“" + escapeHtml(kwTrim) + "” 共找到 <b>" + results.length + "</b> 份相关文件";
+    if (bodyHitCount > 0) sub += "（其中 " + bodyHitCount + " 份正文包含关键词）";
+    sub += indexing ? " · 正在检索全文（" + indexLoaded + "/" + indexTotal + " 篇）…" : (indexStarted ? " · 已完成全文检索" : "");
+    head.innerHTML = '<h2>搜索结果</h2><p>' + sub + '</p>';
     groupsEl.appendChild(head);
 
     if (results.length) {
       const grid = document.createElement("div");
       grid.className = "grid";
       results.forEach(function (r) {
-        grid.appendChild(fileCard(r.group, r.file, true));
+        grid.appendChild(fileCard(r.group, r.file, true, { titleHit: r.titleHit, contentHits: r.contentHits, snippetHtml: r.snippetHtml }));
       });
       groupsEl.appendChild(grid);
+      emptyEl.style.display = "none";
+    } else {
+      emptyEl.innerHTML = indexing ? "正在加载全文索引，马上为你匹配正文…" : "没有找到文件名或正文包含该关键词的文档";
+      emptyEl.style.display = "block";
     }
-    emptyEl.style.display = results.length ? "none" : "block";
   }
 
   function render() {
@@ -921,10 +1057,18 @@
     renderHome();
   }
 
+  (function () {
+    try {
+      var q0 = new URLSearchParams(location.search).get("q");
+      if (q0) { viewState.keyword = q0; searchEl.value = q0; }
+    } catch (e) {}
+  })();
+  if (viewState.keyword.trim()) ensureContentIndex();
   render();
 
   searchEl.addEventListener("input", function () {
     viewState.keyword = this.value;
+    if (viewState.keyword.trim()) ensureContentIndex();
     render();
   });
 
