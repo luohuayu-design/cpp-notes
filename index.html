@@ -147,6 +147,7 @@
     background: var(--soft); color: var(--accent);
     display: flex; align-items: center; justify-content: center;
     font-size: 14px; font-weight: 700;
+    font-size: 12px; font-weight: 700; letter-spacing: 0; line-height: 1; white-space: nowrap;
   }
   .cat-name { font-size: 15px; font-weight: 600; line-height: 1.4; }
   .cat-desc { font-size: 12.5px; color: var(--dim); line-height: 1.55; }
@@ -315,7 +316,7 @@
     .toolbar .btn { flex: 1 1 auto; padding: 11px 12px; }
     .cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .cat { padding: 13px 12px; gap: 6px; }
-    .cat-ico { width: 34px; height: 34px; border-radius: 9px; font-size: 13px; }
+    .cat-ico { width: 34px; height: 34px; border-radius: 9px; font-size: 12px; }
     .cat-name { font-size: 13.5px; }
     .cat-desc {
       font-size: 12px; display: -webkit-box;
@@ -340,8 +341,8 @@
     <h1>C++ 知识点文档下载</h1>
     <p class="sub">大一 C++ 备考 / 复习资料：知识点文档 + 上机题，可单独下载任意一份</p>
     <div class="stats">
-      <div class="stat"><b id="stat-files">15</b>份文档</div>
-      <div class="stat"><b id="stat-size">110</b>KB 总计</div>
+      <div class="stat"><b id="stat-files">0</b>份文档</div>
+      <div class="stat"><b id="stat-size">0</b>KB 总计</div>
       <div class="stat"><b>Markdown</b>.md 格式</div>
     </div>
   </div>
@@ -779,10 +780,26 @@
   }
 
   function iconOf(group, index) {
-    var tag = group.files[0] ? group.files[0].tag : "";
-    if (/^\d{1,2}$/.test(tag)) return tag;
-    var map = { "复习总纲": "总", "重点专题 · 重要": "专", "期中题解": "题", "上机题": "机" };
-    return map[group.group] || String(index + 1).padStart(2, "0");
+    // 分类卡片图标用能表达内容的两字简称，不再用「首篇文档编号」或「分类序号」造成误导
+    var map = {
+      "复习总纲": "总纲",
+      "重点专题 · 重要": "重点",
+      "上机题": "上机",
+      "第一部分 · 基础入门": "基础",
+      "第二部分 · 核心控制": "流程",
+      "第二部分 · 流程控制与函数": "流程",
+      "第三部分 · 函数": "函数",
+      "第三部分 · 数据结构": "数据",
+      "第四部分 · 数据结构": "数据",
+      "第四部分 · 进阶章节": "进阶",
+      "第五部分 · 数据组织": "数据",
+      "课件补充专题 · 新增": "课件",
+      "期中期末真题（原卷）": "真题",
+      "期末官方框架（61A 原始代码）": "框架",
+      "期中题解": "题解"
+    };
+    if (map[group.group]) return map[group.group];
+    return group.group.replace(/^第.+?部分\s*[·:：]?\s*/, "").slice(0, 2) || "资料";
   }
 
   function fileCard(group, f, showGroupName) {
