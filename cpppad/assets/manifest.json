@@ -1,0 +1,31 @@
+{
+  "ok": true,
+  "version": "33f3034d535098b1",
+  "minVersionCode": 102,
+  "files": {
+    "editor.html": {
+      "size": 294994,
+      "sha256": "ce0b4a16e77cc565c9d0c9ee2329568df3d8378b0f6cc7f845ad774925de77fa"
+    },
+    "hints.js": {
+      "size": 51493,
+      "sha256": "6a0d23e49d417402feb1318da359552327cf60e302283247a666e453f88176ac"
+    },
+    "jscpp.js": {
+      "size": 403586,
+      "sha256": "7d7c05449cc7cfda45cc4a679cd3e6a7c019cc56fbddb049c5e37b1b5a4d8d2a"
+    },
+    "levels.js": {
+      "size": 111636,
+      "sha256": "f9a241ace74d73e518cce3cc687b4b0541923a969d6a41ef62d4acaf373d4402"
+    },
+    "run-worker.js": {
+      "size": 1168,
+      "sha256": "15de807fa309667f252abec07918c5a54c5e1bc59b0537d1ca58f26062d5e8da"
+    },
+    "typing-worker.js": {
+      "size": 2806,
+      "sha256": "155c0c4a8881dfd86e42ecc4cf0a160384d3b67eaefad319aa5442dfcae57674"
+    }
+  }
+}

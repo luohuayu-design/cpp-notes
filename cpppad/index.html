@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>下载 C++ 编辑器 App 最新版</title>
+<style>
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#0f141c;color:#e6edf3;margin:0;padding:28px 20px;line-height:1.7}
+.card{max-width:480px;margin:0 auto;background:#17202b;border:1px solid #2a3644;border-radius:16px;padding:24px}
+h1{font-size:21px;margin:0 0 8px}
+.btn{display:block;text-align:center;background:#2f5bff;color:#fff;text-decoration:none;font-weight:700;font-size:18px;padding:15px;border-radius:12px;margin:18px 0 10px}
+.url{font-size:12px;color:#8b98a8;word-break:break-all;background:#0d131a;padding:10px;border-radius:8px;margin-top:14px}
+.copy{width:100%;margin-top:8px;padding:10px;background:#223044;color:#9cc2ff;border:0;border-radius:8px;font-size:14px}
+ol{padding-left:20px;font-size:14px;color:#c5d1de}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>C++ 编辑器 App <span style="color:#4fa8ff">v3.93</span></h1>
+<div>安装包大小仅 0.27 MB，覆盖安装会自动保留原有代码与闯关记录。</div>
+<a class="btn" href="./CppPad.apk">立即下载 APK 安装包</a>
+<div>若点按钮后 App 内网页没有触发下载，请点下方复制链接，粘贴到手机自带浏览器或 Chrome 地址栏下载：</div>
+<div class="url" id="u">https://luohuayu-design.github.io/cpp-notes/cpppad/CppPad.apk</div>
+<button class="copy" onclick="copyLink()">复制下载链接</button>
+<ol>
+<li>下载完成后点击安装包，选择「继续安装 / 覆盖安装」；如提示「不允许安装未知来源应用」，按提示允许一次即可。</li>
+<li>安装完成打开后，普通题 01~54 连排在前，E01~E12 真题在最后，不再穿插。</li>
+</ol>
+</div>
+<script>
+function copyLink(){
+  var t = document.getElementById('u').textContent;
+  var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); } catch(e) {}
+  document.body.removeChild(ta);
+  if (navigator.clipboard) navigator.clipboard.writeText(t).catch(function(){});
+  document.querySelector('.copy').textContent = '已复制！去浏览器粘贴打开';
+}
+</script>
+</body>
+</html>
