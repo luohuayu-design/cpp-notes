@@ -1,11 +1,11 @@
 {
   "ok": true,
-  "version": "33f3034d535098b1",
+  "version": "427bb89f3abe44f9",
   "minVersionCode": 102,
   "files": {
     "editor.html": {
-      "size": 294994,
-      "sha256": "ce0b4a16e77cc565c9d0c9ee2329568df3d8378b0f6cc7f845ad774925de77fa"
+      "size": 303243,
+      "sha256": "66bb8ed1d0c697e56545b089ec1cc3b6f64e9076853aebefcca38f7b057c132e"
     },
     "hints.js": {
       "size": 51493,

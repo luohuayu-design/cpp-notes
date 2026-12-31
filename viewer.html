@@ -159,7 +159,7 @@
 <body>
 
 <div class="bar">
-  <a class="back" href="index.html">返回</a>
+  <a class="back" id="backLink" href="index.html">返回</a>
   <div class="name" id="fileName">加载中…</div>
   <a class="dl" id="downloadBtn" href="#" download>下载</a>
 </div>
@@ -170,6 +170,35 @@
 <script>
   (function () {
     var params = new URLSearchParams(location.search);
+
+    // 逻辑性返回：优先回显式来源（分类 g: 或搜索词 q:）；无来源时按文件所在目录推导所属分类；最后才回首页
+    function computeBackHref() {
+      var from = params.get("from") || "";
+      if (from.indexOf("g:") === 0 && from.length > 2) {
+        return "index.html#g=" + encodeURIComponent(from.slice(2));
+      }
+      if (from.indexOf("q:") === 0) {
+        return "index.html?q=" + encodeURIComponent(from.slice(2));
+      }
+      var rawF = params.get("f") || "";
+      if (rawF.indexOf("上机题/") === 0) return "index.html#g=" + encodeURIComponent("上机题");
+      if (rawF.indexOf("真题试卷/") === 0) return "index.html#g=" + encodeURIComponent("期中期末真题（原卷）");
+      if (rawF.indexOf("知识点集合/期中样题") === 0) return "index.html#g=" + encodeURIComponent("期中题解");
+      if (rawF.indexOf("知识点集合/") === 0) return "index.html#g=" + encodeURIComponent("知识体系 · 完整一套");
+      return "index.html";
+    }
+    var backHref = computeBackHref();
+    var backEl = document.getElementById("backLink");
+    if (backEl) {
+      backEl.href = backHref;
+      backEl.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        // 用 replace 替换掉预览页历史记录，回到列表后再按返回不会又弹回这篇文档
+        location.replace(backHref);
+      });
+    }
+    // 供 App 复习资料页识别当前处于预览层
+    window.notesBack = function () { return "viewer"; };
     // f 是相对站点根目录的路径，带目录前缀，如 知识点集合/xxx.md、上机题/xxx.md
     var name = params.get("f") || "";
 

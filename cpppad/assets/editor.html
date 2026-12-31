@@ -6517,13 +6517,14 @@ function createStructTransform(matchingPair) {
     b.setAttribute('tabindex', '-1');
   });
 
-  lvBackBtn.addEventListener('click', function () { showHome(); });
+  lvBackBtn.addEventListener('click', function () { window.appBack(); });
   lvPickBtn.addEventListener('click', function () { lvOpenPick(); });
   lvSubmitBtn.addEventListener('click', function () { lvSubmit(); });
   lvNextBtn.addEventListener('click', function () { lvNext(); });
+  // 「收起/关闭列表」与「返回上一级」语义分开：收起只在已有当前题时回做题页，未选题则回主首页
   document.getElementById('lvClosePick').addEventListener('click', function () {
-    if (lv.on && !lv.q) showHome();
-    else closeSheets();
+    if (lv.on && lv.q) { lvSaveDraft(); closeSheets(); }
+    else showHome();
   });
   document.getElementById('mExitLv').addEventListener('click', function () { lvExitToEditor(); });
 
@@ -6547,18 +6548,37 @@ function createStructTransform(matchingPair) {
 
   /* ---------- 返回键 ---------- */
 
+  // 逻辑性回退：只根据当前界面状态层级决定父级页面，不依赖访问历史顺序，也不靠延时猜测
+  function lvBackOneLevel() {
+    // 正在做题且未打开选题面板：上一级是选题列表（保存当前题草稿并保留闯关状态）
+    if (lv.on && lv.q && !lvSheet.classList.contains('show')) {
+      lvSaveDraft();
+      persist();
+      lvOpenPick();
+      return true;
+    }
+    // 选题列表已打开：返回总是往上一级回主首页（单调向根收敛，不与做题页之间来回打转）
+    if (lvSheet.classList.contains('show')) {
+      showHome();
+      return true;
+    }
+    return false;
+  }
+
   window.appBack = function () {
+    // 第 1 层：最上层模态弹窗（一次返回只关一层，逐层向外退）
     if (noteEl.classList.contains('show')) { noteClose(); return true; }
     var viewer = document.getElementById('imgViewer');
-    if (viewer.classList.contains('show')) { viewer.classList.remove('show'); return true; }
+    if (viewer && viewer.classList.contains('show')) { viewer.classList.remove('show'); return true; }
     if (modal.classList.contains('show')) { closeModal(); return true; }
     if (kbModalEl.classList.contains('show')) { closeKbModal(); return true; }
     if (tplModal.classList.contains('show')) { cancelNewSheet(); return true; }
-    if (lvSheet.classList.contains('show')) {
-      if (lv.on && !lv.q) showHome();
-      else closeSheets();
-      return true;
-    }
+    if (aiSheet && aiSheet.classList.contains('show')) { closeSheets(); return true; }
+
+    // 第 2 层：闯关页面层级（做题页 <-> 选题列表 -> 主首页）
+    if (lvBackOneLevel()) return true;
+
+    // 第 3 层：普通抽屉/运行/菜单面板开着则关面板
     if (runSheet.classList.contains('show') || filesSheet.classList.contains('show') ||
       menuSheet.classList.contains('show') || historySheet.classList.contains('show') ||
       cheatSheet.classList.contains('show') ||
@@ -6566,10 +6586,14 @@ function createStructTransform(matchingPair) {
       closeSheets();
       return true;
     }
+
+    // 第 4 层：编辑器页面回主首页
     if (homeEl.classList.contains('hide')) {
       showHome();
       return true;
     }
+
+    // 已在逻辑根节点（主首页）
     return false;
   };
 
