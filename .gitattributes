@@ -1,0 +1,3 @@
+cpppad/assets/* -text
+cpppad/CppPad.apk binary
+cpppad/version.json -text
